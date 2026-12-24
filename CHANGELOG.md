@@ -1,0 +1,19 @@
+# Changelog
+
+Add a line under "Not deployed yet" with every change. After a deploy, move those lines under that day's date.
+
+## Not deployed yet
+
+- After picking up the extra 13, you can end your turn without discarding.
+- A player's first melds need at least two runs.
+- The declaring or finishing card shows face down, then flips.
+- A banner and falling suits when someone declares or finishes.
+
+## Live (deployed before the changelog started, 2026-12-23 to 2026-12-24)
+
+- Two-player Bukharo over 5 hands: invite link, join with code, turn alerts, Home Screen install.
+- Drag to reorder your hand (never auto-sorted), card animations, 3D table.
+- Password lock (on while `APP_PASSWORD` is set) and iPhone install steps.
+- The page scrolls to the scores when a hand ends; table runs read in order; staged groups sit below your hand.
+- 3 and 4 player games.
+- Each deal turns one card face up.

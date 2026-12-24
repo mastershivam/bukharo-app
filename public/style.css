@@ -1,0 +1,274 @@
+:root {
+  --felt: #14553a;
+  --felt-dark: #0f4430;
+  --ink: #f7f4ea;
+  --gold: #e9c46a;
+  --red: #c8102e;
+  --black: #15171a;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  font: 16px/1.35 -apple-system, system-ui, sans-serif;
+  background: radial-gradient(ellipse at 50% 0%, #1b6749 0%, var(--felt-dark) 65%, #0a3224 100%);
+  color: var(--ink);
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+main {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: max(12px, env(safe-area-inset-top)) 12px max(24px, env(safe-area-inset-bottom));
+}
+
+h1 { font-size: 1.6rem; margin: 0.2em 0 0.6em; }
+h2 { font-size: 1.1rem; margin: 18px 0 6px; }
+h3 {
+  font-size: 1rem;
+  margin: 14px 0 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+h3 small { font-weight: 400; opacity: 0.7; }
+
+button, input {
+  font: inherit;
+  border: 0;
+  border-radius: 12px;
+  min-height: 48px;
+  padding: 0 16px;
+}
+
+button {
+  background: var(--ink);
+  color: var(--felt);
+  font-weight: 600;
+  cursor: pointer;
+}
+button:disabled { opacity: 0.35; cursor: default; }
+button.primary { background: var(--gold); color: #1d1d1d; }
+button.small { min-height: 36px; padding: 0 12px; font-size: 0.9rem; }
+/* raised buttons that press down (cards and melds are excluded: they are not buttons to the eye) */
+button:not(.card):not(.meld) {
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.35), 0 10px 18px rgba(0, 0, 0, 0.25);
+  transition: transform 0.08s, box-shadow 0.08s;
+}
+button:not(.card):not(.meld):not(:disabled):active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35), 0 4px 8px rgba(0, 0, 0, 0.2);
+}
+
+input { background: #fff; color: #111; width: 100%; min-width: 0; }
+select { font: inherit; border: 0; border-radius: 12px; min-height: 48px; padding: 0 12px; background: #fff; color: #111; }
+
+label { display: block; margin: 10px 0; }
+label input { margin-top: 4px; }
+
+.row { display: flex; gap: 8px; margin: 10px 0; }
+.row input { flex: 1; }
+.muted { opacity: 0.7; font-size: 0.9rem; }
+a { color: var(--gold); }
+
+/* home */
+.games { list-style: none; padding: 0; margin: 0; }
+.game { margin: 8px 0; }
+.gbtn {
+  width: 100%;
+  min-height: 64px;
+  text-align: left;
+  display: grid;
+  gap: 2px;
+  padding: 10px 14px;
+}
+.gbtn .st { font-weight: 400; color: #444; }
+.gbtn small { font-weight: 400; color: #666; }
+
+/* game table */
+.top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.turn { font-weight: 700; color: var(--gold); margin: 4px 0; }
+
+#table {
+  position: relative;
+  padding: 10px;
+  border-radius: 24px;
+  background: radial-gradient(ellipse at 50% 20%, #1f7753 0%, var(--felt) 55%, #0c3b29 100%);
+  box-shadow: inset 0 0 0 6px rgba(0, 0, 0, 0.22), inset 0 0 0 8px rgba(255, 255, 255, 0.05), inset 0 0 50px rgba(0, 0, 0, 0.5), 0 14px 30px rgba(0, 0, 0, 0.35);
+}
+
+.opp {
+  background: rgba(0, 0, 0, 0.2);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.35);
+  border-radius: 14px;
+  padding: 8px 10px;
+  margin: 10px 0;
+}
+.opp > div:first-child { font-weight: 600; margin-bottom: 4px; }
+/* 3-4 players: smaller fans so the table and hand stay reachable; outline whoever's turn it is */
+.many .opp { margin: 6px 0; padding: 4px 10px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 8px; }
+.many .opp > div:first-child { margin: 0; font-size: 0.9rem; }
+.many .fan { min-height: 34px; margin: 0; padding: 0 8px; }
+.many .opp .melds { flex-basis: 100%; min-height: 0; }
+.many .opp .meld .card { width: 30px; height: 42px; }
+.many .fan .card { width: 20px; height: 30px; margin: 0 -6px; }
+.many .opp.active { outline: 2px solid var(--gold); }
+
+.center { display: grid; grid-template-columns: 1fr 1.6fr; gap: 10px; margin: 12px 0; }
+/* the draw pile is a 3D stack of card backs; #draw keeps its text (count and accessible name) */
+.pile {
+  min-height: 110px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 8px;
+  perspective: 500px;
+  background: linear-gradient(#1f6e4e, #123f2c);
+  color: var(--ink);
+  font-size: 0.95rem;
+}
+.pile.empty { background: transparent; border: 2px dashed rgba(247, 244, 234, 0.35); }
+.pile .stack {
+  position: relative;
+  width: 46px;
+  height: 66px;
+  transform-style: preserve-3d;
+  transform: rotateX(50deg) rotateZ(-8deg);
+  transition: transform 0.2s ease-out;
+}
+.pile .stack .layer { position: absolute; left: 0; top: 0; width: 100%; height: 100%; margin: 0; }
+.pile .cnt { font-weight: 600; }
+.pile:not(:disabled):active .stack { transform: rotateX(60deg) rotateZ(-8deg) translateY(2px); }
+@media (hover: hover) {
+  .pile:not(:disabled):hover .stack { transform: rotateX(38deg) rotateZ(-8deg) translateY(-4px); }
+}
+
+/* opponent's hand: a small fan of card backs, one per card they hold */
+.fan { display: flex; justify-content: center; align-items: flex-end; min-height: 48px; margin: 4px 0; }
+.fan .card { width: 30px; height: 44px; margin: 0 -9px; transform-origin: 50% 100%; rotate: var(--a, 0deg); }
+
+.discard {
+  background: rgba(0, 0, 0, 0.2);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.35);
+  border-radius: 14px;
+  padding: 8px;
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+.discard button { justify-self: start; }
+.scroll { display: flex; gap: 4px; overflow-x: auto; min-height: 66px; padding-bottom: 4px; }
+
+.melds { display: flex; flex-wrap: wrap; gap: 6px; min-height: 40px; }
+.meld {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  background: rgba(0, 0, 0, 0.25);
+  color: inherit;
+  padding: 6px;
+  border-radius: 10px;
+  min-height: 0;
+  font-weight: 400;
+}
+
+.card {
+  flex: 0 0 auto;
+  width: 46px;
+  height: 66px;
+  padding: 0;
+  min-height: 0;
+  background: #fff;
+  color: var(--black);
+  border: 2px solid transparent;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), inset 0 -2px 0 rgba(0, 0, 0, 0.08), 0 1px 1px rgba(0, 0, 0, 0.3), 0 3px 6px rgba(0, 0, 0, 0.25), 0 8px 14px rgba(0, 0, 0, 0.2);
+  font-weight: 400;
+}
+.card.back {
+  background: repeating-linear-gradient(135deg, #a3223a 0 6px, #7d1628 6px 12px);
+  border-color: var(--ink);
+  color: transparent;
+}
+.card.red { color: var(--red); }
+.card b { font-size: 1.05rem; line-height: 1; }
+.card i { font-style: normal; font-size: 1rem; line-height: 1.1; }
+.meld .card { width: 38px; height: 54px; }
+.meld .card b { font-size: 0.9rem; }
+.card[aria-pressed="true"] { transform: translateY(-10px); border-color: var(--gold); }
+/* discard pile: a small deterministic tilt per card (set inline from its id) */
+#discard-cards .card { rotate: var(--tilt, 0deg); }
+@media (hover: hover) {
+  .hand .card:not(.dragging):hover { transform: perspective(500px) rotateX(12deg) rotateY(-10deg); }
+  .hand .card[aria-pressed="true"]:not(.dragging):hover { transform: perspective(500px) translateY(-10px) rotateX(12deg) rotateY(-10deg); }
+}
+
+.hand { display: flex; flex-wrap: wrap; gap: 6px; min-height: 80px; }
+/* touch-action none lets a finger drag a card; the rest of the page still scrolls */
+.hand .card { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.card.dragging { z-index: 2; opacity: 0.92; box-shadow: 0 8px 18px rgba(0, 0, 0, 0.5); pointer-events: none; }
+
+/* flight clones: fixed, click-through, turned over by rotateY on .fly-in (the back is the last child) */
+.fly { position: fixed; left: 0; top: 0; z-index: 20; pointer-events: none; transform-origin: 0 0; perspective: 800px; }
+.fly-in { position: relative; width: 100%; height: 100%; transform-style: preserve-3d; }
+.fly .card { position: absolute; inset: 0; width: 100%; height: 100%; backface-visibility: hidden; }
+.fly-in > :last-child { transform: rotateY(180deg); }
+
+/* stays on screen so phones don't need to scroll between picking a card and discarding it */
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; position: sticky; bottom: 0; background: #0f4430; border-radius: 16px 16px 0 0; padding: 8px 8px max(8px, env(safe-area-inset-bottom)); }
+.actions button { flex: 1 1 0; padding: 0 4px; } /* one row: the sticky bar hides less of the hand */
+/* the draw stack stays solid when it isn't your turn to draw; only its label dims */
+.pile:disabled { opacity: 1; }
+.pile:disabled .cnt { opacity: 0.55; }
+/* no staged groups, no section */
+h3:has(+ #staged > .muted), #staged:has(> .muted) { display: none; }
+
+#summary {
+  background: rgba(0, 0, 0, 0.3);
+  padding: 12px;
+  border-radius: 14px;
+  margin-top: 16px;
+}
+table { width: 100%; border-collapse: collapse; }
+td, th { padding: 6px 4px; border-bottom: 1px solid rgba(255, 255, 255, 0.15); text-align: left; }
+td:not(:first-child), th:not(:first-child) { text-align: right; }
+tr.total th { font-size: 1.05rem; }
+
+#status { min-height: 1.4em; color: #ffd27a; margin: 14px 0 0; overflow-wrap: anywhere; }
+
+/* declare / finish fanfare: a banner over falling suits, never in the way of taps */
+.cheer { position: fixed; inset: 0; z-index: 30; overflow: hidden; pointer-events: none; display: grid; place-items: center; }
+.cheer strong { position: relative; z-index: 1; max-width: 90%; text-align: center; overflow-wrap: anywhere; font-size: 2rem; color: #1d1d1d; background: var(--gold); border-radius: 18px; padding: 16px 26px; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45); }
+.cheer i { position: absolute; top: 0; font-style: normal; font-size: 1.7rem; color: var(--ink); }
+.cheer i.red { color: #ff6b7d; }
+
+/* larger on desktop */
+@media (min-width: 768px) {
+  body { font-size: 18px; }
+  main { max-width: 760px; padding-top: 28px; }
+  .card { width: 64px; height: 92px; }
+  .meld .card { width: 50px; height: 72px; }
+  .card b { font-size: 1.3rem; }
+  .card i { font-size: 1.2rem; }
+  .pile { min-height: 150px; }
+  .pile .stack { width: 64px; height: 92px; }
+  .fan .card { width: 40px; height: 58px; margin: 0 -12px; }
+  button { min-height: 54px; }
+}
+
+.card-note { background: rgba(0, 0, 0, 0.3); border-radius: 14px; padding: 12px 14px; margin: 14px 0; }
+.card-note p { margin: 0; }
+.card-note summary { cursor: pointer; font-weight: 600; min-height: 28px; }
+.card-note ol { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 6px; }

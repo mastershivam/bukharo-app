@@ -1,0 +1,1043 @@
+// Bukharo web client. Plain script, no build step. Server text is only ever set via textContent.
+const SUIT = { S: '♠', H: '♥', D: '♦', C: '♣' };
+const SUIT_NAME = { S: 'spades', H: 'hearts', D: 'diamonds', C: 'clubs' };
+const RANKS = ['', 'A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+const POLL_MS = 4000;
+
+const $ = (id) => document.getElementById(id);
+const enc = encodeURIComponent;
+const load = (key, fallback) => {
+  try {
+    return JSON.parse(localStorage.getItem(key)) ?? fallback;
+  } catch {
+    return fallback;
+  }
+};
+
+const S = {
+  name: localStorage.getItem('bukharo.name') || '',
+  games: load('bukharo.games', []),
+  code: null, // game on screen
+  payload: null, // last game payload for S.code
+  json: '', // JSON of that payload, to skip redundant re-renders
+  sel: new Set(), // selected loose hand card ids
+  staged: [], // staged groups (arrays of card ids); client-only until declaration
+  joinCode: null,
+  pushKey: null,
+  homeJson: '',
+  order: [], // full hand order (card ids), staged cards included
+  handNo: null,
+  seen: false, // a table has been painted; first paint of a game does not animate
+  press: null, // pointer down on a hand card
+  drag: null, // the press, once it has moved 8px
+  dragEndAt: 0, // so the click that ends a drag does not toggle the card
+  focusId: null, // hand card to refocus after a keyboard reorder
+};
+
+const painted = {}; // container id -> keys last painted, so only new items animate
+const FLIP_AFTER_MS = 1500;
+const turnedUp = new Set(); // finishing cards already flipped, as code:hand:id
+let shownDown = null; // code:hand:id of the card last painted face down
+
+// ---------- helpers ----------
+
+async function api(method, path, body) {
+  const res = await fetch(path, {
+    method,
+    cache: 'no-store',
+    headers: {
+      ...(body && { 'Content-Type': 'application/json' }),
+      'x-password': encodeURIComponent(localStorage.getItem('bukharo.password') || ''),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401) lock();
+  if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+  return data;
+}
+
+// Element builder: attrs with on* keys become listeners; text children are escaped by the DOM.
+function h(tag, attrs, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v == null || v === false || v === '') continue;
+    if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
+    else n.setAttribute(k, v === true ? '' : String(v));
+  }
+  n.append(...kids.flat().filter((c) => c != null && c !== false).map((c) => (c instanceof Node ? c : String(c))));
+  return n;
+}
+
+const run = (fn) => () => fn().catch((e) => setStatus(e.message));
+const setStatus = (msg) => {
+  $('status').textContent = msg;
+};
+const standalone = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+const isIos = () => /iPhone|iPad|iPod/.test(navigator.userAgent);
+const show = (id) => {
+  if (S.locked) id = 'gate';
+  for (const s of ['gate', 'home', 'join', 'game']) $(s).hidden = s !== id;
+  $('install').hidden = standalone() || (id !== 'home' && id !== 'join');
+  renderNotify();
+};
+
+function lock() {
+  if (S.locked) return;
+  S.locked = true;
+  show('gate');
+}
+
+async function unlock(e) {
+  e.preventDefault();
+  localStorage.setItem('bukharo.password', $('password').value);
+  S.locked = false;
+  try {
+    await api('GET', '/api/push/key');
+    location.reload();
+  } catch (err) {
+    setStatus(err.message);
+  }
+}
+const fmt = (n) => (n > 0 ? `+${n}` : String(n));
+
+function readName(id) {
+  const n = $(id).value.trim();
+  if (!n || n.length > 20) throw new Error('Enter a name, 1 to 20 characters');
+  S.name = n;
+  localStorage.setItem('bukharo.name', n);
+  $('name').value = n;
+  $('join-name').value = n;
+  return n;
+}
+
+function saveGames() {
+  localStorage.setItem('bukharo.games', JSON.stringify(S.games));
+}
+
+function addGame(code) {
+  if (!S.games.includes(code)) {
+    S.games.unshift(code);
+    saveGames();
+  }
+  subscribeGames([code]);
+}
+
+function seatOf(p) {
+  if (!p) return -1;
+  const n = S.name.toLowerCase();
+  return p.players.findIndex((x) => x && x.toLowerCase() === n);
+}
+
+function isRed(c) {
+  return c.s === 'H' || c.s === 'D';
+}
+
+// Hand order belongs to the user, saved per game. Saved ids still in hand keep their order; new cards go last.
+function orderHand(cards, handNo) {
+  const saved = load(`bukharo.order.${S.code}`, null);
+  const kept = saved && saved.hand === handNo && Array.isArray(saved.ids) ? saved.ids : [];
+  const byId = new Map(cards.map((c) => [c.id, c]));
+  const ids = kept.filter((id) => byId.has(id));
+  const known = new Set(ids);
+  for (const c of cards) if (!known.has(c.id)) ids.push(c.id);
+  S.order = ids;
+  S.handNo = handNo;
+  saveOrder();
+  return ids.map((id) => byId.get(id));
+}
+
+function saveOrder() {
+  localStorage.setItem(`bukharo.order.${S.code}`, JSON.stringify({ hand: S.handNo, ids: S.order }));
+}
+
+// Move id so it sits just before `before` (null means the end).
+function reorder(id, before) {
+  const ids = S.order.filter((x) => x !== id);
+  ids.splice(before == null ? ids.length : ids.indexOf(before), 0, id);
+  S.order = ids;
+}
+
+const handEl = (id) => [...$('hand').children].find((n) => n.dataset.id === String(id));
+const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const meldKey = (m) => m.id ?? m.cards.map((c) => c.id).join();
+const tapCard = (id) => {
+  if (Date.now() - S.dragEndAt > 400) toggle(id);
+};
+
+function reorderDom() {
+  const hand = $('hand');
+  const byId = new Map([...hand.children].map((n) => [n.dataset.id, n]));
+  for (const id of S.order) {
+    const n = byId.get(String(id));
+    if (n) hand.appendChild(n);
+  }
+}
+
+function snapshotHand() {
+  return new Map(
+    [...$('hand').children].map((n) => {
+      const r = n.getBoundingClientRect();
+      return [n.dataset.id, { x: r.left, y: r.top }];
+    }),
+  );
+}
+
+const EASE = { duration: 220, easing: 'ease-out' };
+// Skips elements whose card is about to land by flight (see planFlights); the flight is their entrance.
+const pop = (n) => {
+  const ids = [n, ...n.querySelectorAll('[data-id]')].map((x) => x.dataset?.id);
+  if (ids.some((id) => flying.has(id))) return;
+  n.animate([{ opacity: 0, scale: '0.92', translate: '0 10px' }, { opacity: 1, scale: '1', translate: '0 0' }], EASE);
+};
+
+// Cards that moved slide from their old spot; cards that are new pop in. Unchanged cards stay still.
+function flipHand(before) {
+  if (reduceMotion()) return;
+  for (const n of $('hand').children) {
+    if (n === S.drag?.el) continue;
+    const prev = before.get(n.dataset.id);
+    n.getAnimations().forEach((a) => a.cancel()); // measure the real slot, not a mid-slide position
+    const r = n.getBoundingClientRect();
+    if (!prev) pop(n);
+    else if (prev.x !== r.left || prev.y !== r.top)
+      n.animate([{ translate: `${prev.x - r.left}px ${prev.y - r.top}px` }, { translate: '0 0' }], EASE);
+  }
+}
+
+// Pops only the children whose key was not painted last time.
+function fadeNew(el, keys) {
+  const prev = painted[el.id];
+  painted[el.id] = new Set(keys);
+  if (!prev || reduceMotion()) return;
+  [...el.children].forEach((n, i) => {
+    if (!prev.has(keys[i])) pop(n);
+  });
+}
+
+// Client copy of the rules check (public/ cannot import src/).
+function validMeld(cards) {
+  if (cards.length < 3 || cards.length > 13) return false;
+  const ranks = cards.map((c) => c.r);
+  if (ranks.every((r) => r === ranks[0])) return true;
+  if (!cards.every((c) => c.s === cards[0].s)) return false;
+  const consecutive = (rs) => {
+    const s = [...rs].sort((a, b) => a - b);
+    return new Set(s).size === s.length && s[s.length - 1] - s[0] === s.length - 1;
+  };
+  if (consecutive(ranks)) return true;
+  return ranks.includes(1) && consecutive(ranks.map((r) => (r === 1 ? 14 : r)));
+}
+
+function cardEl(c, attrs = {}) {
+  const cls = ['card', isRed(c) ? 'red' : 'black', attrs.class].filter(Boolean).join(' ');
+  const label = `${RANKS[c.r]} of ${SUIT_NAME[c.s]}`;
+  return h(attrs.onclick ? 'button' : 'span', { 'aria-label': label, ...attrs, class: cls }, h('b', {}, RANKS[c.r]), h('i', {}, SUIT[c.s]));
+}
+
+// Runs read low to high on the table whatever order they were laid in (ace goes high only next to a king).
+// The hand is never sorted.
+function inRunOrder(cards) {
+  if (cards.every((c) => c.r === cards[0].r)) return cards;
+  const aceHigh = cards.some((c) => c.r === 13) && !cards.some((c) => c.r === 2);
+  const at = (c) => (c.r === 1 && aceHigh ? 14 : c.r);
+  return [...cards].sort((a, b) => at(a) - at(b));
+}
+
+function meldBox(cards, onclick) {
+  cards = inRunOrder(cards);
+  return h(onclick ? 'button' : 'div', { class: 'meld', onclick }, cards.map((c) => cardEl(c, { 'data-id': String(c.id) })));
+}
+
+// ---------- push alerts ----------
+
+function b64ToBytes(s) {
+  const b = atob((s + '='.repeat((4 - (s.length % 4)) % 4)).replace(/-/g, '+').replace(/_/g, '/'));
+  return Uint8Array.from(b, (c) => c.charCodeAt(0));
+}
+
+const alertsOn = () => localStorage.getItem('bukharo.alerts') === '1';
+
+async function subscribeGames(codes) {
+  if (!alertsOn() || !codes.length) return;
+  const reg = await navigator.serviceWorker.ready;
+  const sub = await reg.pushManager.getSubscription();
+  if (!sub) return;
+  const json = sub.toJSON();
+  for (const code of codes) {
+    try {
+      await api('POST', `/api/games/${code}/subscribe`, { name: S.name, subscription: json });
+    } catch (e) {
+      setStatus(e.message);
+    }
+  }
+}
+
+async function enableAlerts() {
+  // Ask first: iPhone drops the tap's permission to prompt if we await anything before this.
+  const permission = await Notification.requestPermission();
+  renderNotify();
+  if (permission !== 'granted') throw new Error('Notifications were not allowed');
+  const reg = await navigator.serviceWorker.register('/sw.js');
+  if (!(await reg.pushManager.getSubscription())) {
+    await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(S.pushKey) });
+  }
+  localStorage.setItem('bukharo.alerts', '1');
+  renderNotify();
+  await subscribeGames(S.games);
+  setStatus('Turn alerts are on');
+}
+
+// Asks on the page first: browsers (iPhone especially) only allow the real prompt after a tap.
+function renderNotify() {
+  const supported = S.pushKey && 'PushManager' in window && 'Notification' in window && (!isIos() || standalone());
+  const on = supported && alertsOn() && Notification.permission === 'granted';
+  $('notify').hidden = !supported || on || S.locked || sessionStorage.getItem('bukharo.later') === '1';
+  if ($('notify').hidden) return;
+  const blocked = Notification.permission === 'denied';
+  $('notify-text').textContent = blocked
+    ? 'Notifications are blocked. Allow them for Bukharo in your phone or browser settings.'
+    : "Turn on notifications so you know when it's your turn.";
+  $('alerts').hidden = blocked;
+}
+
+async function setupAlerts() {
+  if (!('serviceWorker' in navigator)) return;
+  navigator.serviceWorker.register('/sw.js').catch(() => {});
+  try {
+    S.pushKey = (await api('GET', '/api/push/key')).key || null;
+  } catch {
+    S.pushKey = null;
+  }
+  renderNotify();
+  if (S.pushKey) subscribeGames(S.games);
+}
+
+// ---------- invites and joining ----------
+
+async function shareInvite(code) {
+  const url = `${location.origin}/?join=${code}`;
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: 'Bukharo', text: 'Play Bukharo with me', url });
+      setStatus(`Invite sent. Code ${code}`);
+      return;
+    } catch (e) {
+      if (e.name === 'AbortError') return setStatus(`Code ${code}`);
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(url);
+    setStatus(`Invite link copied. Code ${code}`);
+  } catch {
+    setStatus(`Code ${code}. Share this link: ${url}`);
+  }
+}
+
+async function invite() {
+  const name = readName('name');
+  const { code } = await api('POST', '/api/games', { name, players: Number($('players').value) });
+  addGame(code);
+  renderHome();
+  await shareInvite(code);
+}
+
+async function joinByCode() {
+  const raw = $('joincode').value.trim();
+  const m = raw.match(/join=([a-z0-9]+)/i);
+  const code = (m ? m[1] : raw).toLowerCase();
+  if (!/^[a-z0-9]{8}$/.test(code)) throw new Error('That does not look like a game code');
+  const name = readName('name');
+  await api('POST', `/api/games/${code}/join`, { name });
+  addGame(code);
+  location.hash = `#/${code}`;
+}
+
+async function acceptJoin() {
+  const name = readName('join-name');
+  await api('POST', `/api/games/${S.joinCode}/join`, { name });
+  addGame(S.joinCode);
+  history.replaceState(null, '', `/#/${S.joinCode}`);
+  route();
+}
+
+// ---------- home ----------
+
+function gameRow({ code, p, err }) {
+  let opp = '';
+  let status = err || '';
+  if (p) {
+    const me = seatOf(p);
+    if (me < 0) {
+      status = 'Not in this game';
+    } else {
+      opp = p.players.filter((n, i) => n && i !== me).join(', ') || 'Nobody yet';
+      const v = p.view;
+      status = !v
+        ? 'Invite pending'
+        : v.phase === 'handOver'
+          ? 'Hand over'
+          : v.phase === 'matchOver'
+            ? 'Match over'
+            : v.turn === me
+              ? 'Your turn'
+              : 'Waiting';
+    }
+  }
+  return h(
+    'li',
+    { class: 'game' },
+    h(
+      'button',
+      { class: 'gbtn', onclick: () => (location.hash = `#/${code}`) },
+      h('strong', {}, opp || code),
+      h('span', { class: 'st' }, status),
+      h('small', {}, code),
+    ),
+  );
+}
+
+async function renderHome() {
+  $('nogames').hidden = S.games.length > 0;
+  if (!S.games.length) {
+    S.homeJson = '';
+    $('games').replaceChildren();
+    return;
+  }
+  const rows = await Promise.all(
+    S.games.map(async (code) => {
+      try {
+        return { code, p: await api('GET', `/api/games/${code}?name=${enc(S.name)}`) };
+      } catch (e) {
+        return { code, err: e.message };
+      }
+    }),
+  );
+  const json = JSON.stringify(rows);
+  if (json === S.homeJson) return;
+  S.homeJson = json;
+  $('games').replaceChildren(...rows.map(gameRow));
+}
+
+// ---------- game table ----------
+
+function openGame(code) {
+  cancelFlights();
+  S.code = code;
+  S.payload = null;
+  S.json = '';
+  S.sel = new Set();
+  S.seen = false;
+  for (const k of Object.keys(painted)) delete painted[k];
+  S.staged = load(`bukharo.staged.${code}`, []);
+  $('table').hidden = true;
+  $('summary').hidden = true;
+  $('g-wait').hidden = true;
+  refreshGame();
+}
+
+// Every payload change (my move or a poll) goes through here, so flights cover both sides.
+function setPayload(p) {
+  const prev = S.payload;
+  cancelFlights();
+  const plan = prev && S.seen && !S.drag && !document.hidden && !reduceMotion() ? planFlights(prev, p) : [];
+  S.payload = p;
+  S.json = JSON.stringify(p);
+  for (const f of plan) if (f.key) flying.add(f.key);
+  renderGame();
+  runFlights(plan);
+  flying.clear();
+}
+
+async function refreshGame() {
+  const code = S.code;
+  if (!code) return;
+  try {
+    const p = await api('GET', `/api/games/${code}?name=${enc(S.name)}`);
+    if (code === S.code && JSON.stringify(p) !== S.json) setPayload(p);
+  } catch (e) {
+    if (code === S.code) setStatus(e.message);
+  }
+}
+
+async function send(move) {
+  const code = S.code;
+  try {
+    const p = await api('POST', `/api/games/${code}/move`, { name: S.name, move });
+    if (code !== S.code) return;
+    if (move.type === 'declare') S.staged = [];
+    S.sel.clear();
+    saveStaged();
+    setStatus('');
+    setPayload(p);
+  } catch (e) {
+    setStatus(e.message);
+  }
+}
+
+function saveStaged() {
+  localStorage.setItem(`bukharo.staged.${S.code}`, JSON.stringify(S.staged));
+}
+
+function toggle(id) {
+  if (S.sel.has(id)) S.sel.delete(id);
+  else S.sel.add(id);
+  renderGame();
+}
+
+function group() {
+  const cards = S.payload.view.hand.filter((c) => S.sel.has(c.id));
+  if (!validMeld(cards)) return setStatus('Those cards are not a valid set or run');
+  S.staged.push([...S.sel]);
+  S.sel.clear();
+  saveStaged();
+  setStatus('');
+  renderGame();
+}
+
+function ungroup(i) {
+  S.staged.splice(i, 1);
+  saveStaged();
+  renderGame();
+}
+
+function declare() {
+  const v = S.payload.view;
+  const stagedIds = new Set(S.staged.flat());
+  const left = v.hand.filter((c) => !stagedIds.has(c.id));
+  if (left.length !== 1) return setStatus('Group all cards but one before declaring');
+  send({ type: 'declare', melds: S.staged, discard: left[0].id });
+}
+
+function addTo(meldId) {
+  if (!S.sel.size) return setStatus('Select cards first, then tap a meld to add them');
+  send({ type: 'add', meldId, cards: [...S.sel] });
+}
+
+// Pointer reorder: a press becomes a drag only after 8px; shorter presses are taps (click toggles).
+function onHandDown(e) {
+  const el = e.target.closest('.hand .card');
+  if (!el || (e.pointerType === 'mouse' && e.button !== 0)) return;
+  const id = S.order.find((x) => String(x) === el.dataset.id);
+  if (id !== undefined) S.press = { id, el, x: e.clientX, y: e.clientY, pid: e.pointerId };
+}
+
+function onDragMove(e) {
+  const p = S.press;
+  if (!p || e.pointerId !== p.pid) return;
+  if (!S.drag) {
+    if (Math.hypot(e.clientX - p.x, e.clientY - p.y) < 8) return;
+    p.el = p.el.isConnected ? p.el : handEl(p.id);
+    if (!p.el) return;
+    S.drag = p;
+    p.el.classList.add('dragging');
+    try {
+      p.el.setPointerCapture(p.pid);
+    } catch {}
+  }
+  follow(p, e);
+  // Hit-test the cards' layout slots, not what is painted: cards still sliding would make the order flicker.
+  const hand = $('hand');
+  const box = hand.getBoundingClientRect();
+  const x = e.clientX - box.left + hand.offsetLeft;
+  const y = e.clientY - box.top + hand.offsetTop;
+  const cards = [...hand.children];
+  const under = cards.find(
+    (n) => x >= n.offsetLeft && x < n.offsetLeft + n.offsetWidth && y >= n.offsetTop && y < n.offsetTop + n.offsetHeight,
+  );
+  let beforeId;
+  if (under === p.el) return;
+  if (under) {
+    const target = S.order.find((id) => String(id) === under.dataset.id);
+    if (target === undefined) return;
+    const to = S.order.indexOf(target);
+    beforeId = S.order.indexOf(p.id) < to ? (S.order[to + 1] ?? null) : target;
+  } else {
+    // Empty space after the last card means "move to the end".
+    const last = cards.at(-1);
+    if (last === p.el || x < last.offsetLeft + last.offsetWidth || y < last.offsetTop) return;
+    if (y > last.offsetTop + last.offsetHeight) return;
+    beforeId = null;
+  }
+  const before = snapshotHand();
+  const { offsetLeft, offsetTop } = p.el;
+  reorder(p.id, beforeId);
+  reorderDom();
+  // The dragged card's slot moved; shift the grab point with it so the card stays under the pointer.
+  p.x += p.el.offsetLeft - offsetLeft;
+  p.y += p.el.offsetTop - offsetTop;
+  follow(p, e);
+  flipHand(before);
+}
+
+function follow(p, e) {
+  p.el.style.translate = `${e.clientX - p.x}px ${e.clientY - p.y}px`;
+}
+
+function finishDrag(el, keep) {
+  el.classList.remove('dragging');
+  el.style.translate = '';
+  S.dragEndAt = Date.now();
+  if (keep) saveOrder();
+  if (S.payload) renderGame(); // also applies any poll that arrived mid-drag
+}
+
+function onDragEnd(e) {
+  if (!S.press || e.pointerId !== S.press.pid) return;
+  const drag = S.drag;
+  S.press = null;
+  S.drag = null;
+  if (drag) finishDrag(drag.el, true);
+}
+
+function onDragCancel(e) {
+  if (!S.press || e.pointerId !== S.press.pid) return;
+  const drag = S.drag;
+  S.press = null;
+  S.drag = null;
+  if (drag) finishDrag(drag.el, false); // renderGame restores the saved order
+}
+
+// Alt+ArrowLeft/Right moves the focused card among the loose cards.
+function onHandKey(e) {
+  const el = e.target.closest('.hand .card');
+  if (!el || !e.altKey || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+  e.preventDefault();
+  const id = S.order.find((x) => String(x) === el.dataset.id);
+  const staged = new Set(S.staged.flat());
+  const loose = S.order.filter((x) => !staged.has(x));
+  const i = loose.indexOf(id);
+  const j = e.key === 'ArrowLeft' ? i - 1 : i + 1;
+  if (i < 0 || j < 0 || j >= loose.length) return;
+  reorder(id, e.key === 'ArrowLeft' ? loose[j] : (loose[j + 1] ?? null));
+  saveOrder();
+  S.focusId = el.dataset.id;
+  renderGame();
+}
+
+function renderSummary(v, me, names, others) {
+  const sum = v.summary;
+  const shown = Boolean(sum) && v.phase !== 'play';
+  const wasShown = !$('summary').hidden;
+  $('summary').hidden = !shown;
+  if (!shown) return;
+  const w = sum.winner;
+  const who = w === null ? 'Draw' : w === me ? 'You won' : `${names[w]} won`;
+  const seats = [me, ...others];
+  const tally = seats.map((s) => `${s === me ? 'you' : names[s]} ${v.handsWon[s]}`).join(', ');
+  $('sum-title').textContent =
+    v.phase === 'matchOver'
+      ? `Match over: ${who} (hands: ${tally})`
+      : `Hand ${v.handNo}: ${who}`;
+  const rows = sum.lines[me].map((l, i) =>
+    h('tr', {}, h('td', {}, l.label), seats.map((s) => h('td', {}, fmt(sum.lines[s][i].points)))),
+  );
+  $('sum-table').replaceChildren(
+    h('tr', {}, h('th', {}), seats.map((s) => h('th', {}, s === me ? 'You' : names[s]))),
+    ...rows,
+    h('tr', { class: 'total' }, h('th', {}, 'Score'), seats.map((s) => h('th', {}, fmt(sum.scores[s])))),
+  );
+  $('next').textContent = v.phase === 'matchOver' ? 'New match' : 'Next hand';
+  if (wasShown) return;
+  // The table is taller than a phone, so bring the result (and its button) on screen.
+  // Wait for a face-down finishing card to flip first, or the scroll would hide it.
+  setTimeout(() => $('summary').scrollIntoView({ block: 'center' }), v.downCard != null ? FLIP_AFTER_MS + 700 : 0);
+  if (!reduceMotion()) $('summary').animate([{ opacity: 0 }, { opacity: 1 }], EASE);
+}
+
+function renderGame() {
+  if (S.drag) return; // mid-drag: the drop re-renders
+  const p = S.payload;
+  const me = seatOf(p);
+  if (me < 0) return setStatus("You're not in this game");
+  $('g-title').textContent = `Game ${S.code}`;
+  const v = p.view;
+  $('g-wait').hidden = Boolean(v);
+  $('table').hidden = !v;
+  if (!v) {
+    const missing = p.players.filter((n) => !n).length;
+    $('w-text').textContent = `Waiting for ${missing} more to join. Here: ${p.players.filter(Boolean).join(', ')}.`;
+    $('w-code').textContent = S.code;
+    return;
+  }
+
+  const first = !S.seen;
+  S.seen = true;
+  const names = p.players;
+  // Opponents in the order they play after me.
+  const others = names.slice(1).map((_, i) => (me + 1 + i) % names.length);
+  const mine = v.hand;
+  const handIds = new Set(mine.map((c) => c.id));
+  // Staging only exists before a declaration; afterwards the cards must be selectable again.
+  const opened = v.melds[me].length > 0; // until then, melds are staged and go down together
+  S.staged = opened ? [] : S.staged.filter((g) => g.every((id) => handIds.has(id)));
+  const stagedIds = new Set(S.staged.flat());
+  const twoRuns =
+    S.staged.filter((g) => new Set(g.map((id) => mine.find((c) => c.id === id).r)).size > 1).length >= 2;
+  const loose = orderHand(mine, v.handNo).filter((c) => !stagedIds.has(c.id));
+  S.sel = new Set([...S.sel].filter((id) => loose.some((c) => c.id === id)));
+  const selCards = loose.filter((c) => S.sel.has(c.id));
+  const declared = v.declarer !== null;
+  const playing = v.phase === 'play';
+  const myTurn = playing && v.turn === me;
+  const canAct = myTurn && v.drawn;
+  const canDraw = myTurn && !v.drawn;
+
+  const won = others.map((s) => `, ${names[s]} ${v.handsWon[s]}`).join('');
+  $('info').textContent = `Hand ${v.handNo} of 5 · Hands won: you ${v.handsWon[me]}${won}`;
+  $('turn').textContent =
+    v.phase === 'matchOver'
+      ? 'Match over'
+      : v.phase === 'handOver'
+        ? 'Hand over'
+        : !myTurn
+          ? `Waiting for ${names[v.turn]}`
+          : v.drawn
+            ? v.canPass
+            ? 'Your turn: meld if you can, then end your turn'
+            : opened
+              ? 'Your turn: meld if you can, then discard one'
+              : declared
+                ? 'Your turn: group your melds (two runs needed) and tap Meld, or discard one'
+                : 'Your turn: discard one, or group everything (two runs needed) and declare'
+            : 'Your turn: draw or take the discard pile';
+
+  $('opps').className = others.length > 1 ? 'many' : '';
+  $('opps').replaceChildren(
+    ...others.map((s) => {
+      const n = v.counts[s];
+      const backs = Math.min(n, 13); // the number is in the label; more backs would not fit
+      const spread = others.length > 1 ? 4 : 7;
+      return h(
+        'div',
+        { class: playing && v.turn === s ? 'opp active' : 'opp' },
+        h('div', {}, `${names[s]}: ${n} ${n === 1 ? 'card' : 'cards'} in hand`),
+        h(
+          'div',
+          { id: `opp-fan-${s}`, class: 'fan', 'aria-hidden': 'true' },
+          Array.from({ length: backs }, (_, i) => h('span', { class: 'card back', style: `--a:${(i - (backs - 1) / 2) * spread}deg` })),
+        ),
+        h('div', { id: `opp-melds-${s}`, class: 'melds' }, v.melds[s].map((m) => meldBox(m.cards))),
+      );
+    }),
+  );
+  for (const s of others) fadeNew($(`opp-melds-${s}`), v.melds[s].length ? v.melds[s].map(meldKey) : ['none']);
+
+  $('draw').disabled = !(canDraw && v.stockCount > 0);
+  renderDraw(v.stockCount);
+  $('take').disabled = !(canDraw && v.discard.length > 0);
+  $('take').textContent = `Take pile (${v.discard.length})`;
+  const dz = $('discard-cards');
+  // While the hand is on, the server turns the card up; once it is over, we do after a moment.
+  const key = (id) => `${S.code}:${v.handNo}:${id}`;
+  const downId = v.downCard != null && !turnedUp.has(key(v.downCard)) ? v.downCard : null;
+  dz.replaceChildren(
+    ...v.discard.map((c) => {
+      const attrs = { 'data-id': String(c.id), style: `--tilt:${tilt(c.id)}deg` };
+      return c.id === downId
+        ? h('span', { ...attrs, class: 'card back', role: 'img', 'aria-label': 'Face-down card' })
+        : cardEl(c, attrs);
+    }),
+  );
+  fadeNew(dz, v.discard.map((c) => c.id));
+  const flip = v.discard.find((c) => key(c.id) === shownDown && c.id !== downId);
+  if (flip && !reduceMotion())
+    at('discard-cards', flip.id).animate([{ transform: 'rotateY(90deg)' }, { transform: 'rotateY(0deg)' }], { duration: 400, easing: 'ease-out' });
+  const wasDown = shownDown;
+  shownDown = downId === null ? null : key(downId);
+  if (!playing && shownDown && shownDown !== wasDown) {
+    const k = shownDown;
+    setTimeout(() => {
+      turnedUp.add(k);
+      if (S.payload) renderGame();
+    }, FLIP_AFTER_MS);
+  }
+  dz.scrollLeft = dz.scrollWidth;
+
+  const own = v.melds[me];
+  $('my-melds').replaceChildren(
+    ...(own.length ? own.map((m) => meldBox(m.cards, () => addTo(m.id))) : [h('span', { class: 'muted' }, 'None yet')]),
+  );
+  fadeNew($('my-melds'), own.length ? own.map(meldKey) : ['none']);
+  $('staged').replaceChildren(
+    ...(S.staged.length
+      ? S.staged.map((g, i) => meldBox(g.map((id) => mine.find((c) => c.id === id)), () => ungroup(i)))
+      : [h('span', { class: 'muted' }, 'None')]),
+  );
+  fadeNew($('staged'), S.staged.length ? S.staged.map((g) => g.join()) : ['none']);
+  const handBefore = snapshotHand();
+  $('hand').replaceChildren(
+    ...loose.map((c) => {
+      const on = S.sel.has(c.id);
+      return cardEl(c, {
+        class: on ? 'sel' : '',
+        'aria-pressed': String(on),
+        'data-id': String(c.id),
+        onclick: () => tapCard(c.id),
+      });
+    }),
+  );
+  if (!first) flipHand(handBefore);
+  if (S.focusId !== null) {
+    handEl(S.focusId)?.focus();
+    S.focusId = null;
+  }
+
+  $('group').disabled = !(playing && !opened && selCards.length >= 3 && validMeld(selCards));
+  $('declare').disabled = !(canAct && !declared && loose.length === 1 && twoRuns);
+  $('meld').disabled = !(canAct && declared && (opened ? S.sel.size > 0 : twoRuns));
+  $('discard').disabled = !(canAct && S.sel.size === 1);
+  $('pass').hidden = !(playing && v.canPass);
+  $('group').hidden = $('declare').hidden = !$('pass').hidden; // unusable then, and five buttons do not fit a phone
+  renderSummary(v, me, names, others);
+  fanfare(v, names, me);
+}
+
+// ---------- fanfare ----------
+// Once per declaration and per finish on this device, so it also plays if you open the game later.
+function fanfare(v, names, me) {
+  const finished = v.phase !== 'play' && v.downCard != null;
+  const who = finished ? v.turn : v.phase === 'play' ? v.declarer : null;
+  if (who === null || document.hidden) return;
+  const event = `${v.handNo}:${finished ? 'finish' : 'declare'}`;
+  if (localStorage.getItem(`bukharo.cheered.${S.code}`) === event) return;
+  localStorage.setItem(`bukharo.cheered.${S.code}`, event);
+
+  const text = `${who === me ? 'You' : names[who]} ${finished ? 'finished' : 'declared'}!`;
+  const box = h('div', { class: 'cheer', role: 'status' }, h('strong', {}, text));
+  document.body.append(box);
+  setTimeout(() => box.remove(), 2400);
+  if (reduceMotion()) return;
+  box.firstChild.animate(
+    [{ scale: '0.3', opacity: 0 }, { scale: '1.12', opacity: 1, offset: 0.2 }, { scale: '1', opacity: 1, offset: 0.3 }, { scale: '1', opacity: 1, offset: 0.85 }, { scale: '1', opacity: 0 }],
+    { duration: 2400, easing: 'ease-out' },
+  );
+  for (let i = 0; i < 48; i++) {
+    const suit = 'SHDC'[i % 4];
+    const bit = h('i', { class: suit === 'H' || suit === 'D' ? 'red' : '', 'aria-hidden': 'true' }, SUIT[suit]);
+    bit.style.left = `${Math.random() * 100}%`;
+    box.append(bit);
+    bit.animate(
+      [{ translate: '0 -10vh', rotate: '0deg' }, { translate: `${Math.random() * 80 - 40}px 110vh`, rotate: `${Math.random() * 720 - 360}deg` }],
+      { duration: 1300 + Math.random() * 900, delay: Math.random() * 500, fill: 'both', easing: 'ease-in' },
+    );
+  }
+}
+
+// ---------- card flights ----------
+// A flight is a temporary clone that travels from a source rect to a destination card. The real destination is
+// hidden until its clone lands; endFlight restores it however the flight ends (landing, cancel, or a screen change).
+const FLY_MS = 420;
+const SHADOW = ['drop-shadow(0 2px 2px rgba(0,0,0,.35))', 'drop-shadow(0 22px 14px rgba(0,0,0,.4))'];
+const live = new Set(); // flights in the air: { el, anim, dst }
+const flying = new Set(); // card ids whose destination must not pop in while their flight runs
+
+const cardSize = () => (matchMedia('(min-width: 768px)').matches ? { width: 64, height: 92 } : { width: 46, height: 66 });
+const at = (box, id) => $(box).querySelector(`[data-id="${id}"]`);
+const areaRect = (id) => {
+  const r = $(id).getBoundingClientRect();
+  const s = cardSize();
+  return { left: r.left + (r.width - s.width) / 2, top: r.top + (r.height - s.height) / 2, width: s.width, height: s.height };
+};
+const rectIn = (boxes, id) => {
+  for (const box of boxes) {
+    const el = at(box, id);
+    if (el) return el.getBoundingClientRect();
+  }
+  return null;
+};
+const tilt = (id) => ([...String(id)].reduce((s, ch) => s + ch.charCodeAt(0), 0) % 11) - 5; // deterministic, -5..5 degrees
+
+// Draw pile: a stack of card backs whose thickness follows the cards left.
+function renderDraw(n) {
+  const b = $('draw');
+  if (b.dataset.n === String(n)) return;
+  b.dataset.n = String(n);
+  b.classList.toggle('empty', n === 0);
+  const layers = Math.min(12, Math.ceil(n / 4));
+  b.replaceChildren(
+    h('span', { class: 'stack', 'aria-hidden': 'true' }, ...Array.from({ length: layers }, (_, i) => h('span', { class: 'card back layer', style: `transform: translateZ(${i * 1.2}px)` }))),
+    h('span', { class: 'cnt' }, `Draw (${n} left)`),
+  );
+}
+
+// Diffs the last payload against the new one. Source rects are read now, before the re-render; destinations are
+// resolved after it. Only the diff matters, so my moves and the opponent's polled moves use the same code.
+function planFlights(a, b) {
+  const me = seatOf(b);
+  const av = a.view;
+  const v = b.view;
+  if (me < 0 || !av || !v) return [];
+  const same = av.handNo === v.handNo;
+  const plan = [];
+  const others = v.counts.map((_, s) => s).filter((s) => s !== me);
+  // Whoever had the turn last time; a poll can miss turns, then the flight just starts from that player.
+  const actor = av.turn !== me ? av.turn : others[0];
+  const fan = (s) => `opp-fan-${s}`;
+  const add = (c, from, fromFace, toFace, to, hide = true) => {
+    if (from?.width) plan.push({ key: c ? String(c.id) : null, c, from, fromFace, toFace, to, hide });
+  };
+  const before = new Set(av.hand.map((c) => c.id));
+  const now = new Set(v.hand.map((c) => c.id));
+  const pile = new Set(av.discard.map((c) => c.id));
+  const gained = same ? v.hand.filter((c) => !before.has(c.id)) : v.hand;
+  const seen = new Set(av.melds.flat().flatMap((m) => m.cards.map((c) => c.id)));
+
+  // My discard, or the opponent's discard, became the new top of the pile.
+  const top = v.discard.at(-1);
+  if (same && top && v.discard.length > av.discard.length) {
+    const src = rectIn(['hand'], top.id);
+    add(top, src ?? areaRect(fan(actor)), Boolean(src), top.id !== v.downCard, () => at('discard-cards', top.id));
+  }
+  // New or extended melds: from my hand or staged groups, or from the opponent's fan.
+  for (const c of v.melds[me].flatMap((m) => m.cards)) {
+    if (!seen.has(c.id)) add(c, rectIn(['hand', 'staged', 'discard-cards'], c.id), true, true, () => at('my-melds', c.id));
+  }
+  for (const s of others) {
+    for (const c of v.melds[s].flatMap((m) => m.cards)) {
+      if (seen.has(c.id)) continue;
+      const src = rectIn(['discard-cards'], c.id);
+      add(c, src ?? areaRect(fan(s)), Boolean(src), true, () => at(`opp-melds-${s}`, c.id));
+    }
+  }
+  // My draw (stock) or take pile (discard), including the 13 extra cards after a declaration and a new deal.
+  for (const c of gained) {
+    const fromPile = pile.has(c.id);
+    const src = fromPile ? (rectIn(['discard-cards'], c.id) ?? areaRect('discard-cards')) : areaRect('draw');
+    add(c, src, fromPile, true, () => at('hand', c.id));
+  }
+  // The opponent took the pile: those cards fly to their fan, face up then face down.
+  if (same) {
+    for (const c of av.discard) {
+      if (!now.has(c.id) && !v.discard.some((x) => x.id === c.id)) add(c, rectIn(['discard-cards'], c.id), true, false, () => $(fan(actor)), false);
+    }
+  }
+  // The opponent drew from the stock: whatever the stock lost beyond my own draws (a new deal gives them all theirs).
+  const drawnMine = gained.filter((c) => !pile.has(c.id)).length;
+  const oppDraws = same
+    ? Array(Math.max(0, av.stockCount - v.stockCount - drawnMine)).fill(actor)
+    : others.flatMap((s) => Array(v.counts[s]).fill(s));
+  for (const s of oppDraws) add(null, areaRect('draw'), false, false, () => $(fan(s)), false);
+  return plan;
+}
+
+// Starts the clones. Stagger is capped so the last flight lands within about 1.2s.
+function runFlights(plan) {
+  const step = Math.min(70, 750 / Math.max(1, plan.length - 1));
+  plan.forEach((f, i) => {
+    const dst = f.to();
+    const to = dst?.getBoundingClientRect();
+    if (!to?.width) return;
+    if (f.hide) dst.style.visibility = 'hidden';
+    const front = f.c ? cardEl(f.c) : h('span', { class: 'card back' });
+    const el = h('div', { class: 'fly', 'aria-hidden': 'true' }, h('div', { class: 'fly-in' }, front, h('span', { class: 'card back' })));
+    el.style.width = `${f.from.width}px`;
+    el.style.height = `${f.from.height}px`;
+    document.body.append(el);
+    const sc = to.width / f.from.width;
+    const mid = { x: (f.from.left + to.left) / 2, y: (f.from.top + to.top) / 2 - 26, s: (1 + sc) / 2 }; // the lift
+    const delay = i * step;
+    const anim = el.animate(
+      [
+        { transform: `translate(${f.from.left}px, ${f.from.top}px) scale(1)`, filter: SHADOW[0] },
+        { transform: `translate(${mid.x}px, ${mid.y}px) scale(${mid.s})`, filter: SHADOW[1], offset: 0.5 },
+        { transform: `translate(${to.left}px, ${to.top}px) scale(${sc})`, filter: SHADOW[0] },
+      ],
+      { duration: FLY_MS, delay, easing: 'ease-in-out', fill: 'backwards' },
+    );
+    // Face-down to face-up (or back) turns the clone over; card backs are pure CSS.
+    el.firstChild.animate(
+      [{ transform: `rotateY(${f.fromFace ? 0 : 180}deg)` }, { transform: `rotateY(${f.toFace ? 0 : 180}deg)` }],
+      { duration: FLY_MS, delay, easing: 'ease-in-out', fill: 'backwards' },
+    );
+    const rec = { el, anim, dst: f.hide ? dst : null };
+    live.add(rec);
+    anim.onfinish = () => endFlight(rec);
+  });
+}
+
+function endFlight(rec) {
+  if (!live.delete(rec)) return;
+  rec.el.remove();
+  if (rec.dst?.isConnected) rec.dst.style.visibility = '';
+}
+
+function cancelFlights() {
+  for (const rec of [...live]) {
+    rec.anim.cancel();
+    endFlight(rec);
+  }
+}
+
+// ---------- routing and polling ----------
+
+function route() {
+  cancelFlights();
+  const joinCode = new URLSearchParams(location.search).get('join');
+  const code = location.hash.startsWith('#/') ? location.hash.slice(2) : '';
+  if (joinCode) {
+    S.code = null;
+    S.joinCode = joinCode.toLowerCase();
+    $('join-code').textContent = S.joinCode;
+    $('join-name').value = S.name;
+    return show('join');
+  }
+  if (code) {
+    if (code !== S.code) openGame(code);
+    return show('game');
+  }
+  S.code = null;
+  show('home');
+  renderHome();
+}
+
+async function tick() {
+  if (document.hidden || S.locked) return;
+  if (S.code) await refreshGame();
+  else if (!$('home').hidden) await renderHome();
+}
+
+function init() {
+  $('name').value = S.name;
+  $('invite').onclick = run(invite);
+  $('joinbtn').onclick = run(joinByCode);
+  $('accept').onclick = run(acceptJoin);
+  $('alerts').onclick = run(enableAlerts);
+  $('later').onclick = () => {
+    sessionStorage.setItem('bukharo.later', '1');
+    renderNotify();
+  };
+  $('gate').onsubmit = unlock;
+  $('install').open = isIos();
+  $('w-share').onclick = run(() => shareInvite(S.code));
+  $('back').onclick = () => (location.hash = '#/');
+  $('draw').onclick = () => send({ type: 'draw' });
+  $('take').onclick = () => send({ type: 'takePile' });
+  $('group').onclick = group;
+  $('declare').onclick = declare;
+  $('meld').onclick = () =>
+    send(S.payload.view.melds[seatOf(S.payload)].length ? { type: 'meld', cards: [...S.sel] } : { type: 'meld', melds: S.staged });
+  $('discard').onclick = () => send({ type: 'discard', card: [...S.sel][0] });
+  $('pass').onclick = () => send({ type: 'pass' });
+  $('next').onclick = () => send({ type: 'next' });
+  localStorage.removeItem('bukharo.sort'); // old auto-sort setting, no longer used
+  const hand = $('hand');
+  hand.addEventListener('pointerdown', onHandDown);
+  hand.addEventListener('keydown', onHandKey);
+  window.addEventListener('pointermove', onDragMove);
+  window.addEventListener('pointerup', onDragEnd);
+  window.addEventListener('pointercancel', onDragCancel);
+
+  window.addEventListener('hashchange', route);
+  window.addEventListener('pagehide', cancelFlights);
+  document.addEventListener('visibilitychange', () => document.hidden && cancelFlights());
+  window.addEventListener('focus', tick);
+  document.addEventListener('visibilitychange', tick);
+  setInterval(tick, POLL_MS);
+
+  setupAlerts();
+  route();
+  tick();
+}
+
+init();

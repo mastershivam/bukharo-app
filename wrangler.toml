@@ -1,0 +1,14 @@
+name = "bukharo"
+main = "src/server.js"
+compatibility_date = "2026-12-01"
+
+[assets]
+directory = "public"
+
+[[durable_objects.bindings]]
+name = "GAME"
+class_name = "Game"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Game"]

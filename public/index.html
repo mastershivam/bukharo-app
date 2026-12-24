@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f4430">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bukharo">
+<title>Bukharo</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.png">
+<link rel="apple-touch-icon" href="/icon.png">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main>
+
+  <div id="notify" class="card-note" hidden>
+    <p id="notify-text"></p>
+    <div class="row">
+      <button id="alerts" class="primary">Turn on</button>
+      <button id="later">Not now</button>
+    </div>
+  </div>
+
+  <form id="gate" hidden>
+    <h1>Bukharo</h1>
+    <label>Password
+      <input id="password" type="password" autocomplete="current-password" required>
+    </label>
+    <div class="row"><button class="primary">Unlock</button></div>
+  </form>
+
+  <section id="home">
+    <h1>Bukharo</h1>
+    <label>Your name
+      <input id="name" maxlength="20" autocomplete="nickname">
+    </label>
+    <div class="row">
+      <select id="players" aria-label="Number of players">
+        <option value="2">2 players</option>
+        <option value="3">3 players</option>
+        <option value="4">4 players</option>
+      </select>
+      <button id="invite" class="primary">Invite</button>
+    </div>
+    <div class="row">
+      <input id="joincode" placeholder="Game code or invite link" autocapitalize="off" autocorrect="off" spellcheck="false">
+      <button id="joinbtn">Join with code</button>
+    </div>
+
+    <h2>My games</h2>
+    <ul id="games" class="games"></ul>
+    <p id="nogames" class="muted">No games yet. Tap Invite to start one.</p>
+  </section>
+
+  <section id="join" hidden>
+    <h1>Bukharo</h1>
+    <p>You're invited to a game. Code <strong id="join-code"></strong></p>
+    <label>Your name
+      <input id="join-name" maxlength="20" autocomplete="nickname">
+    </label>
+    <div class="row">
+      <button id="accept" class="primary">Accept</button>
+    </div>
+    <p><a href="/" class="muted">Back to my games</a></p>
+  </section>
+
+  <details id="install" class="card-note" hidden>
+    <summary>On iPhone: add Bukharo to your Home Screen</summary>
+    <ol>
+      <li>Open this page in <strong>Safari</strong>.</li>
+      <li>Tap <strong>Share</strong> (the square with an arrow). You may need to tap <strong>•••</strong> first.</li>
+      <li>Scroll down, tap <strong>Add to Home Screen</strong>, then <strong>Add</strong>.</li>
+      <li>Open Bukharo from the new icon. If you have an invite link, paste it into <strong>Join with code</strong>.</li>
+      <li>Tap <strong>Turn on</strong> when it asks about notifications.</li>
+    </ol>
+  </details>
+
+  <section id="game" hidden>
+    <header class="top">
+      <button id="back" class="small">‹ Games</button>
+      <span id="g-title" class="muted"></span>
+    </header>
+
+    <div id="g-wait" hidden>
+      <p id="w-text"></p>
+      <p>Code: <strong id="w-code"></strong></p>
+      <div class="row"><button id="w-share" class="primary">Share invite</button></div>
+    </div>
+
+    <div id="table" hidden>
+      <p id="info" class="muted"></p>
+      <p id="turn" class="turn"></p>
+
+      <div id="opps"></div>
+
+      <div class="center">
+        <button id="draw" class="pile">Draw</button>
+        <div class="discard">
+          <button id="take" class="small">Take pile</button>
+          <div id="discard-cards" class="scroll"></div>
+        </div>
+      </div>
+
+      <h3>Your melds <small>tap one with cards selected to add</small></h3>
+      <div id="my-melds" class="melds"></div>
+
+      <h3>Your hand <small>drag, or Alt+←/→ with a card focused</small></h3>
+      <div id="hand" class="hand"></div>
+
+      <!-- below the hand, so grouping cards does not push the hand under the buttons -->
+      <h3>Staged groups <small>tap one to ungroup</small></h3>
+      <div id="staged" class="melds"></div>
+
+      <div class="actions">
+        <button id="group">Group</button>
+        <button id="declare">Declare</button>
+        <button id="meld">Meld</button>
+        <button id="discard">Discard</button>
+        <button id="pass" hidden>End turn</button>
+      </div>
+
+      <section id="summary" hidden>
+        <h3 id="sum-title"></h3>
+        <table id="sum-table"></table>
+        <div class="row"><button id="next" class="primary"></button></div>
+      </section>
+    </div>
+  </section>
+
+  <p id="status" role="status"></p>
+</main>
+<script src="/app.js" defer></script>
+</body>
+</html>
