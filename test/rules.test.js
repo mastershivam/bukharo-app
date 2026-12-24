@@ -306,3 +306,11 @@ test('a one-card pile cannot be thrown straight back', () => {
   const ok = applyMove(taken, 0, { type: 'discard', card: card(2, 'S').id });
   assert.equal(ok.discard.at(-1).id, card(2, 'S').id);
 });
+
+test('melding is allowed before drawing once someone has declared', () => {
+  const s = base({ drawn: false, declarer: 1 });
+  s.melds[0] = [{ id: 900, cards: [card(2, 'S'), card(3, 'S'), card(4, 'S')] }];
+  s.hands[0] = [card(7, 'H'), card(7, 'D'), card(7, 'C'), card(9, 'C')];
+  const out = applyMove(s, 0, { type: 'meld', cards: [card(7, 'H').id, card(7, 'D').id, card(7, 'C').id] });
+  assert.equal(out.melds[0].length, 2);
+});

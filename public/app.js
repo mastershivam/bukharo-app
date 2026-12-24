@@ -581,15 +581,20 @@ function dropTarget(e) {
   return null;
 }
 
-function canDropNow() {
+// Discarding needs your draw first; melding is allowed before it.
+function myTurnNow() {
   const v = S.payload?.view;
-  return Boolean(v) && v.phase === 'play' && v.turn === seatOf(S.payload) && v.drawn;
+  return Boolean(v) && v.phase === 'play' && v.turn === seatOf(S.payload);
+}
+
+function canDropNow(kind) {
+  return myTurnNow() && (kind === 'meld' || S.payload.view.drawn);
 }
 
 function markDrop(e) {
-  const t = canDropNow() ? dropTarget(e) : null;
-  document.querySelector('.discard')?.classList.toggle('drop-hot', t?.kind === 'discard');
-  $('my-melds').classList.toggle('drop-hot', t?.kind === 'meld');
+  const t = dropTarget(e);
+  document.querySelector('.discard')?.classList.toggle('drop-hot', t?.kind === 'discard' && canDropNow('discard'));
+  $('my-melds').classList.toggle('drop-hot', t?.kind === 'meld' && canDropNow('meld'));
 }
 
 function clearDrop() {
@@ -598,8 +603,8 @@ function clearDrop() {
 }
 
 function dropMove(e, id) {
-  const t = canDropNow() ? dropTarget(e) : null;
-  if (!t) return null;
+  const t = dropTarget(e);
+  if (!t || !canDropNow(t.kind)) return null;
   if (t.kind === 'discard') return { type: 'discard', card: id };
   const meld = S.payload.view.melds[seatOf(S.payload)][t.index];
   return meld ? { type: 'add', meldId: meld.id, cards: [id] } : null;
@@ -826,7 +831,7 @@ function renderGame() {
   $('group').disabled = !(playing && !opened && selCards.length >= 3 && validMeld(selCards));
   // After someone else declared, your melded cards plus the last card go out: Declare sends that last card.
   $('declare').disabled = !(canAct && loose.length === 1 && (declared ? opened : twoRuns));
-  $('meld').disabled = !(canAct && declared && (opened ? S.sel.size > 0 : twoRuns));
+  $('meld').disabled = !(myTurn && declared && (opened ? S.sel.size > 0 : twoRuns));
   // Before a declaration, your last card is the declaration itself, so Discard is off; after one, the last card goes out as Finish.
   $('discard').disabled = !(canAct && S.sel.size === 1 && (loose.length > 1 || (declared && opened)));
   $('pass').hidden = !(playing && v.canPass);

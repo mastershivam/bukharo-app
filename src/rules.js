@@ -84,7 +84,6 @@ function takeFromHand(s, seat, ids) {
 
 function requireOpen(s) {
   if (s.declarer === null) throw new Error('Melding opens after someone declares');
-  if (!s.drawn) throw new Error('Draw or take the pile first');
 }
 
 function endHand(s) {

@@ -4,11 +4,11 @@ Add a line under "Not deployed yet" with every change. After a deploy, move thos
 
 ## Not deployed yet
 
-- If you take a one-card discard pile, you can't throw that same card back on that turn.
-- The game line shows whether the Bukharo (the additional 13 cards) has been picked up.
-
 ## Deployed 2026-12-24
 
+- If you take a one-card discard pile, you can't throw that same card back on that turn.
+- The game line shows whether the Bukharo (the additional 13 cards) has been picked up.
+- You can meld before drawing or taking the pile, once someone has declared.
 - After picking up the extra 13, you can end your turn without discarding.
 - A player's first melds need at least two runs.
 - The declaring or finishing card shows face down, then flips.
