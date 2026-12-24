@@ -6,6 +6,7 @@ Add a line under "Not deployed yet" with every change. After a deploy, move thos
 
 ## Deployed 2026-12-24
 
+- No push is sent to a player who has the app open (polled or moved within the last 10 seconds). Presence is only tracked from the game screen.
 - A dashboard at `/dashboard.html` shows totals and a table of every game, with a per-game view of players, hands and scores. It reads `/api/dashboard`, which needs `APP_PASSWORD` to be set.
 - New games are added to an index so the dashboard can list them. Games created before this deploy are not listed.
 - Every game keeps a log of its moves, rejected moves, joins, subscriptions and push results. Players read it at `/api/games/<code>/log`.

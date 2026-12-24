@@ -4,6 +4,8 @@ import { summarize, logKey, overview } from './log.js';
 
 const ALPHABET = 'abcdefghijklmnopqrstuvwxyz0123456789';
 const PUSH_HOSTS = ['push.apple.com', 'fcm.googleapis.com', 'push.services.mozilla.com', 'notify.windows.com'];
+// The app polls every 4 s while it is visible, so a player seen within this window has it open.
+const ACTIVE_MS = 10_000;
 const ROUTES = new Map([
   ['get', 'GET'],
   ['join', 'POST'],
@@ -96,6 +98,9 @@ async function pushTo(env, endpoint) {
 
 // One Durable Object per game code; all state lives in its storage under 'game'.
 export class Game extends DurableObject {
+  // seat -> time of the player's last poll or move. Memory only: a restart just means a push is sent.
+  seenAt = new Map();
+
   async fetch(request) {
     const op = new URL(request.url).pathname.slice(1);
     try {
@@ -157,6 +162,7 @@ export class Game extends DurableObject {
     const game = await this.need();
     const seat = seatOf(game.names, name);
     if (seat < 0) throw new HttpError(403, 'Not a player in this game');
+    this.seenAt.set(seat, Date.now());
     return payload(game, seat);
   }
 
@@ -164,6 +170,7 @@ export class Game extends DurableObject {
     const game = await this.need();
     const seat = seatOf(game.names, name);
     if (seat < 0) throw new HttpError(403, 'Not a player in this game');
+    this.seenAt.set(seat, Date.now());
     if (!game.state) throw new HttpError(400, 'Waiting for the other player to join');
     const prev = game.state;
     let next;
@@ -248,6 +255,8 @@ export class Game extends DurableObject {
   async notify(game, seat) {
     const sub = game.subs[seat];
     if (!sub) return;
+    // The app is open and will show the change itself, so no notification.
+    if (Date.now() - (this.seenAt.get(seat) ?? -Infinity) < ACTIVE_MS) return;
     try {
       const res = await pushTo(this.env, sub.endpoint);
       if (res) await this.record({ type: 'push', seat, name: game.names[seat], ok: res.ok, status: res.status });
