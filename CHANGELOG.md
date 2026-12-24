@@ -4,6 +4,10 @@ Add a line under "Not deployed yet" with every change. After a deploy, move thos
 
 ## Not deployed yet
 
+_Nothing yet._
+
+## Deployed 2026-12-24
+
 - After picking up the extra 13, you can end your turn without discarding.
 - A player's first melds need at least two runs.
 - The declaring or finishing card shows face down, then flips.
