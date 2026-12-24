@@ -723,7 +723,8 @@ function renderGame() {
   const canDraw = myTurn && !v.drawn;
 
   const won = others.map((s) => `, ${names[s]} ${v.handsWon[s]}`).join('');
-  $('info').textContent = `Hand ${v.handNo} of 5 · Hands won: you ${v.handsWon[me]}${won}`;
+  const extra = v.extraLeft ? 'Additional 13 not picked up' : 'Additional 13 picked up';
+  $('info').textContent = `Hand ${v.handNo} of 5 · ${extra} · Hands won: you ${v.handsWon[me]}${won}`;
   $('turn').textContent =
     v.phase === 'matchOver'
       ? 'Match over'
