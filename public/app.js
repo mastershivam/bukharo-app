@@ -301,6 +301,18 @@ function renderNotify() {
   $('alerts').hidden = blocked;
 }
 
+// Shows on the home screen whether alerts are on for this device.
+function renderNotifyStatus() {
+  const supported = 'PushManager' in window && 'Notification' in window;
+  let text;
+  if (!S.pushKey || !supported) text = 'Notifications: not available on this device.';
+  else if (isIos() && !standalone()) text = 'Notifications: add Bukharo to your Home Screen to turn them on.';
+  else if (Notification.permission === 'denied') text = 'Notifications: blocked for Bukharo.';
+  else if (alertsOn() && Notification.permission === 'granted') text = 'Notifications: on for this device.';
+  else text = 'Notifications: off.';
+  $('notify-status').textContent = text;
+}
+
 async function setupAlerts() {
   if (!('serviceWorker' in navigator)) return;
   navigator.serviceWorker.register('/sw.js').catch(() => {});
@@ -398,6 +410,7 @@ function gameRow({ code, p, err }) {
 }
 
 async function renderHome() {
+  renderNotifyStatus();
   $('nogames').hidden = S.games.length > 0;
   if (!S.games.length) {
     S.homeJson = '';

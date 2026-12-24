@@ -270,6 +270,7 @@ tr.total th { font-size: 1.05rem; }
 
 .card-note { background: rgba(0, 0, 0, 0.3); border-radius: 14px; padding: 12px 14px; margin: 14px 0; }
 .card-note p { margin: 0; }
+.notify-status { margin: 4px 0 14px; opacity: 0.75; font-size: 0.9em; }
 .card-note summary { cursor: pointer; font-weight: 600; min-height: 28px; }
 .card-note ol { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 6px; }
 
