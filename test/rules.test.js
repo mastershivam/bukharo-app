@@ -295,3 +295,14 @@ test('discarding your last card before a declaration is refused', () => {
   s.hands[0] = [card(5, 'D', 1)];
   assert.throws(() => applyMove(s, 0, { type: 'discard', card: s.hands[0][0].id }), /declare instead/);
 });
+
+test('after someone declared, going out by declaring with two runs ends the hand', () => {
+  const runA = [2, 3, 4, 5, 6, 7, 8].map((r) => card(r, 'H'));
+  const runB = [9, 10, 11, 12, 13, 1].map((r) => card(r, 'S'));
+  const last = card(5, 'D', 1);
+  const s = base({ drawn: true, declarer: 1 });
+  s.hands[0] = [...runA, ...runB, last];
+  const out = applyMove(s, 0, { type: 'declare', melds: [runA.map((c) => c.id), runB.map((c) => c.id)], discard: last.id });
+  assert.notEqual(out.phase, 'play');
+  assert.equal(out.melds[0].length, 2);
+});

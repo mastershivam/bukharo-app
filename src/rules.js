@@ -142,7 +142,9 @@ export function applyMove(state, seat, move, rng = Math.random) {
       s.drawn = true;
       break;
     case 'declare': {
-      if (s.declarer !== null) throw new Error('Someone already declared');
+      // After someone else declared, a player who has not melded yet can go out the same way: melds, then the last card.
+      const finishing = s.declarer !== null;
+      if (finishing && s.melds[seat].length) throw new Error('Someone already declared');
       if (!s.drawn) throw new Error('Draw or take the pile first');
       const groups = move.melds;
       if (!Array.isArray(groups) || !groups.length) throw new Error('Bad declaration');
@@ -157,11 +159,16 @@ export function applyMove(state, seat, move, rng = Math.random) {
       groupCards.forEach((cards) => s.melds[seat].push({ id: s.nextMeldId++, cards }));
       s.discard.push(discarded);
       s.downCard = discarded.id;
+      s.finish[seat] += 100;
+      if (finishing) {
+        s.hands[seat] = [];
+        endHand(s);
+        break;
+      }
       s.hands[seat] = s.extra;
       s.extra = null;
       s.declarer = seat;
       s.justDeclared = true;
-      s.finish[seat] += 100;
       break;
     }
     case 'meld': {
