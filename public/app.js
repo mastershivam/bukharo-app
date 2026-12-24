@@ -824,7 +824,7 @@ function renderGame() {
   $('group').disabled = !(playing && !opened && selCards.length >= 3 && validMeld(selCards));
   $('declare').disabled = !(canAct && !declared && loose.length === 1 && twoRuns);
   $('meld').disabled = !(canAct && declared && (opened ? S.sel.size > 0 : twoRuns));
-  $('discard').disabled = !(canAct && S.sel.size === 1);
+  $('discard').disabled = !(canAct && S.sel.size === 1 && (declared || loose.length > 1)); // on zero cards you must declare
   $('pass').hidden = !(playing && v.canPass);
   $('group').hidden = $('declare').hidden = !$('pass').hidden; // unusable then, and five buttons do not fit a phone
   renderSummary(v, me, names, others);

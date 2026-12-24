@@ -289,3 +289,9 @@ test('the declaring and finishing cards are face down until the turn or hand mov
   assert.equal(done.phase, 'handOver');
   assert.equal(done.downCard, card(7, 'H').id);
 });
+
+test('discarding your last card before a declaration is refused', () => {
+  const s = base({ drawn: true });
+  s.hands[0] = [card(5, 'D', 1)];
+  assert.throws(() => applyMove(s, 0, { type: 'discard', card: s.hands[0][0].id }), /declare instead/);
+});

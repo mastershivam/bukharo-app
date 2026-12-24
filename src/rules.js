@@ -192,6 +192,7 @@ export function applyMove(state, seat, move, rng = Math.random) {
     case 'discard': {
       if (!s.drawn) throw new Error('Draw or take the pile first');
       if (!Number.isInteger(move.card)) throw new Error('Bad card selection');
+      if (s.declarer === null && s.hands[seat].length === 1) throw new Error('With one card left, declare instead of discarding');
       s.discard.push(takeFromHand(s, seat, [move.card])[0]);
       if (s.declarer !== null && !s.hands[seat].length) {
         s.finish[seat] += 100;
