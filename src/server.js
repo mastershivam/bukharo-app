@@ -1,5 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import { newMatch, applyMove, viewFor } from './rules.js';
+import { summarize, logKey, overview } from './log.js';
 
 const ALPHABET = 'abcdefghijklmnopqrstuvwxyz0123456789';
 const PUSH_HOSTS = ['push.apple.com', 'fcm.googleapis.com', 'push.services.mozilla.com', 'notify.windows.com'];
@@ -8,6 +9,8 @@ const ROUTES = new Map([
   ['join', 'POST'],
   ['move', 'POST'],
   ['subscribe', 'POST'],
+  ['log', 'GET'],
+  ['metrics', 'GET'],
 ]);
 
 class HttpError extends Error {
@@ -97,7 +100,16 @@ export class Game extends DurableObject {
     const op = new URL(request.url).pathname.slice(1);
     try {
       const body = await request.json();
-      const handlers = { create: this.create, join: this.join, get: this.get, move: this.move, subscribe: this.subscribe };
+      const handlers = {
+        create: this.create,
+        join: this.join,
+        get: this.get,
+        move: this.move,
+        subscribe: this.subscribe,
+        log: this.log,
+        metrics: this.metrics,
+        stats: this.stats,
+      };
       if (!Object.hasOwn(handlers, op)) throw new HttpError(404, 'Not found');
       return json(await handlers[op].call(this, body));
     } catch (e) {
@@ -119,7 +131,7 @@ export class Game extends DurableObject {
     const names = Array(players).fill(null);
     names[0] = cleanName(name);
     const game = { code, names, state: null, subs: Array(players).fill(null) };
-    await this.ctx.storage.put('game', game);
+    await this.record({ type: 'create', seat: 0, name: names[0], ok: true, players }, game);
     return { code };
   }
 
@@ -131,8 +143,12 @@ export class Game extends DurableObject {
     const free = game.names.indexOf(null);
     if (free < 0) throw new HttpError(409, 'Game is full');
     game.names[free] = cleaned;
-    if (!game.names.includes(null)) game.state = newMatch(Math.random, game.names.length);
-    await this.ctx.storage.put('game', game);
+    const started = !game.names.includes(null);
+    if (started) game.state = newMatch(Math.random, game.names.length);
+    await this.record(
+      { type: 'join', seat: free, name: cleaned, ok: true, started, handNo: null, handNoAfter: started ? 1 : null, phaseAfter: started ? 'play' : null },
+      game,
+    );
     await this.notifyOthers(game, free);
     return payload(game, free);
   }
@@ -150,13 +166,34 @@ export class Game extends DurableObject {
     if (seat < 0) throw new HttpError(403, 'Not a player in this game');
     if (!game.state) throw new HttpError(400, 'Waiting for the other player to join');
     const prev = game.state;
+    let next;
     try {
-      game.state = applyMove(prev, seat, move);
+      next = applyMove(prev, seat, move);
     } catch (e) {
+      const type = typeof move?.type === 'string' ? move.type.slice(0, 20) : null;
+      await this.record({ type, seat, name: game.names[seat], ok: false, error: e.message, handNo: prev.handNo, handNoAfter: prev.handNo, phaseAfter: prev.phase });
       throw new HttpError(400, e.message);
     }
-    await this.ctx.storage.put('game', game);
-    const s = game.state;
+    game.state = next;
+    const ended = next.phase !== prev.phase && (next.phase === 'handOver' || next.phase === 'matchOver');
+    await this.record(
+      {
+        type: move.type,
+        seat,
+        name: game.names[seat],
+        ok: true,
+        move,
+        handNo: prev.handNo,
+        handNoAfter: next.handNo,
+        phaseBefore: prev.phase,
+        phaseAfter: next.phase,
+        turnAfter: next.turn,
+        scores: ended ? next.summary.scores : null,
+        winner: ended ? next.summary.winner : null,
+      },
+      game,
+    );
+    const s = next;
     if (s.phase !== prev.phase || s.handNo !== prev.handNo) await this.notifyOthers(game, seat);
     else if (s.turn !== prev.turn) await this.notify(game, s.turn);
     return payload(game, seat);
@@ -168,8 +205,38 @@ export class Game extends DurableObject {
     if (seat < 0) throw new HttpError(403, 'Not a player in this game');
     checkEndpoint(subscription?.endpoint);
     game.subs[seat] = { endpoint: subscription.endpoint };
-    await this.ctx.storage.put('game', game);
+    await this.record({ type: 'subscribe', seat, name: game.names[seat], ok: true }, game);
     return { ok: true };
+  }
+
+  // Appends one entry to the game log. Pass the game to save it in the same write.
+  async record(entry, game) {
+    const seq = ((await this.ctx.storage.get('logSeq')) ?? 0) + 1;
+    const items = { [logKey(seq)]: { seq, at: Date.now(), ...entry }, logSeq: seq };
+    if (game) items.game = game;
+    await this.ctx.storage.put(items);
+  }
+
+  async entries() {
+    return [...(await this.ctx.storage.list({ prefix: 'log:' })).values()];
+  }
+
+  async log({ name }) {
+    const game = await this.need();
+    if (seatOf(game.names, name) < 0) throw new HttpError(403, 'Not a player in this game');
+    return { code: game.code, entries: await this.entries() };
+  }
+
+  // Dashboard only: reached through the Worker, which checks the password first.
+  async stats() {
+    const game = await this.need();
+    return { code: game.code, metrics: summarize(game, await this.entries()) };
+  }
+
+  async metrics({ name }) {
+    const game = await this.need();
+    if (seatOf(game.names, name) < 0) throw new HttpError(403, 'Not a player in this game');
+    return { code: game.code, metrics: summarize(game, await this.entries()) };
   }
 
   // One at a time: notify() may rewrite the saved game.
@@ -183,6 +250,7 @@ export class Game extends DurableObject {
     if (!sub) return;
     try {
       const res = await pushTo(this.env, sub.endpoint);
+      if (res) await this.record({ type: 'push', seat, name: game.names[seat], ok: res.ok, status: res.status });
       if (res && (res.status === 404 || res.status === 410)) {
         // Re-read: moves may have been saved while the push was in flight.
         const latest = await this.ctx.storage.get('game');
@@ -191,8 +259,47 @@ export class Game extends DurableObject {
       }
     } catch (e) {
       console.error('push failed', e);
+      await this.record({ type: 'push', seat, name: game.names[seat], ok: false, error: String(e?.message ?? e) }).catch(() => {});
     }
   }
+}
+
+// Index of every game code, so the dashboard can find them. One instance for all games.
+export class Index extends DurableObject {
+  async fetch(request) {
+    const op = new URL(request.url).pathname.slice(1);
+    try {
+      if (op === 'add') {
+        const { code } = await request.json();
+        await this.ctx.storage.put(`code:${code}`, Date.now());
+        return json({ ok: true });
+      }
+      if (op === 'list') {
+        const map = await this.ctx.storage.list({ prefix: 'code:' });
+        return json({ codes: [...map.keys()].map((k) => k.slice('code:'.length)) });
+      }
+      throw new HttpError(404, 'Not found');
+    } catch (e) {
+      if (e instanceof HttpError) return json({ error: e.message }, e.status);
+      console.error(e);
+      return json({ error: 'Server error' }, 500);
+    }
+  }
+}
+
+// Metrics for every indexed game. Needs APP_PASSWORD, so the codes are never open to strangers.
+async function dashboard(env) {
+  if (!env.APP_PASSWORD) throw new HttpError(403, 'Set APP_PASSWORD to use the dashboard');
+  const index = env.INDEX.get(env.INDEX.idFromName('all'));
+  const { codes } = await (await index.fetch('https://index/list', { method: 'POST', body: '{}' })).json();
+  const found = await Promise.all(
+    codes.map(async (code) => {
+      const res = await env.GAME.get(env.GAME.idFromName(code)).fetch('https://game/stats', { method: 'POST', body: JSON.stringify({ code }) });
+      return res.ok ? (await res.json()).metrics : null;
+    }),
+  );
+  const games = found.filter(Boolean);
+  return json({ overview: overview(games), games, generatedAt: Date.now() });
 }
 
 async function readBody(request) {
@@ -216,6 +323,7 @@ export default {
       if (env.APP_PASSWORD && !(await samePassword(request.headers.get('x-password'), env.APP_PASSWORD))) {
         throw new HttpError(401, 'Wrong password');
       }
+      if (url.pathname === '/api/dashboard' && request.method === 'GET') return await dashboard(env);
       if (url.pathname === '/api/push/key' && request.method === 'GET') {
         return json({ key: env.VAPID_PUBLIC_KEY || null });
       }
@@ -227,7 +335,9 @@ export default {
         const body = await readBody(request);
         const newId = newCode();
         const stub = env.GAME.get(env.GAME.idFromName(newId));
-        return stub.fetch('https://game/create', { method: 'POST', body: JSON.stringify({ code: newId, name: body.name, players: body.players }) });
+        const res = await stub.fetch('https://game/create', { method: 'POST', body: JSON.stringify({ code: newId, name: body.name, players: body.players }) });
+        if (res.ok) await env.INDEX.get(env.INDEX.idFromName('all')).fetch('https://index/add', { method: 'POST', body: JSON.stringify({ code: newId }) });
+        return res;
       }
 
       if (!/^[a-z0-9]{8}$/.test(code) || ROUTES.get(action) !== request.method) throw new HttpError(404, 'Not found');

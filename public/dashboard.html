@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bukharo dashboard</title>
+<style>
+  :root { --ink:#1d1d1f; --muted:#6e6e73; --line:#d2d2d7; --bg:#f5f5f7; --card:#fff; --accent:#0b5cad; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color:var(--ink); background:var(--bg); }
+  header { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:16px 24px; background:var(--card); border-bottom:1px solid var(--line); position:sticky; top:0; }
+  h1 { font-size:18px; margin:0; }
+  h2 { font-size:15px; margin:0 0 10px; }
+  main { padding:20px 24px 40px; max-width:1200px; margin:0 auto; }
+  button { font:inherit; padding:6px 12px; border:1px solid var(--line); border-radius:6px; background:var(--card); cursor:pointer; }
+  button:hover { border-color:var(--accent); color:var(--accent); }
+  #status { color:var(--muted); }
+  .tiles { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:12px; margin-bottom:20px; }
+  .tile { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px 14px; }
+  .tile .label { color:var(--muted); font-size:12px; }
+  .tile .value { font-size:22px; font-weight:600; margin-top:2px; font-variant-numeric:tabular-nums; }
+  section { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px; margin-bottom:20px; overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+  th, td { text-align:left; padding:7px 8px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  th { color:var(--muted); font-weight:500; font-size:12px; }
+  tr.click { cursor:pointer; }
+  tr.click:hover td { background:#f0f6fc; }
+  tr.sel td { background:#e6f0fb; }
+  .num { text-align:right; }
+  .empty { color:var(--muted); padding:12px 0; }
+  .muted { color:var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Bukharo dashboard</h1>
+  <div><span id="status" class="muted">Loading…</span> <button id="refresh" type="button">Refresh</button></div>
+</header>
+<main>
+  <div class="tiles" id="tiles"></div>
+  <section>
+    <h2>Games</h2>
+    <div id="games"></div>
+  </section>
+  <section id="detail" hidden></section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const pw = () => encodeURIComponent(localStorage.getItem('bukharo.password') || '');
+let data = null;
+let selected = null;
+
+const STATUS = { waiting: 'Waiting for players', play: 'In play', handOver: 'Between hands', matchOver: 'Match over' };
+
+function el(tag, text, cls) {
+  const n = document.createElement(tag);
+  if (text !== undefined && text !== null) n.textContent = String(text);
+  if (cls) n.className = cls;
+  return n;
+}
+const fmtTime = (ms) => (ms == null ? '—' : new Date(ms).toLocaleString());
+const fmtDur = (ms) => {
+  if (ms == null) return '—';
+  const s = Math.round(ms / 1000);
+  if (s < 60) return s + 's';
+  const m = Math.round(s / 60);
+  if (m < 60) return m + 'm';
+  return Math.floor(m / 60) + 'h ' + (m % 60) + 'm';
+};
+const pct = (x) => (x == null ? '—' : (x * 100).toFixed(1) + '%');
+const setStatus = (text) => { $('status').textContent = text; };
+
+async function load() {
+  setStatus('Loading…');
+  if (!localStorage.getItem('bukharo.password')) {
+    setStatus('Open the game page once and sign in, then come back here.');
+    return;
+  }
+  const res = await fetch('/api/dashboard', { headers: { 'x-password': pw() } });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    setStatus(body.error || 'Could not load (' + res.status + ')');
+    return;
+  }
+  data = body;
+  render();
+  setStatus('Updated ' + new Date(body.generatedAt).toLocaleTimeString());
+}
+
+function renderTiles() {
+  const o = data.overview;
+  const tiles = [
+    ['Games', o.games],
+    ['In play', o.inPlay],
+    ['Between hands', o.betweenHands],
+    ['Match over', o.matchOver],
+    ['Waiting for players', o.waiting],
+    ['Hands completed', o.handsCompleted],
+    ['Moves', o.moves],
+    ['Rejected moves', pct(o.rejectedRate)],
+    ['Pushes sent', o.pushesSent],
+    ['Push failures', pct(o.pushFailRate)],
+  ];
+  const box = $('tiles');
+  box.replaceChildren();
+  for (const [label, value] of tiles) {
+    const t = el('div', null, 'tile');
+    t.append(el('div', label, 'label'), el('div', value, 'value'));
+    box.append(t);
+  }
+}
+
+function renderGames() {
+  const box = $('games');
+  box.replaceChildren();
+  const games = [...data.games].sort((a, b) => (b.lastActivityAt ?? 0) - (a.lastActivityAt ?? 0));
+  if (!games.length) {
+    box.append(el('div', 'No games yet. Games created after the log was deployed show up here.', 'empty'));
+    return;
+  }
+  const table = el('table');
+  const head = el('tr');
+  ['Code', 'Players', 'Status', 'Hands done', 'Moves', 'Rejected', 'Pushes ok / failed', 'Created', 'Last activity', 'Length'].forEach((h) =>
+    head.append(el('th', h)),
+  );
+  const thead_head = el('thead');
+  thead_head.append(head);
+  table.append(thead_head);
+  const body = el('tbody');
+  for (const g of games) {
+    const tr = el('tr', null, 'click' + (selected === g.code ? ' sel' : ''));
+    const done = g.hands.filter((h) => h.endedAt != null).length;
+    tr.append(
+      el('td', g.code),
+      el('td', g.names.filter(Boolean).join(', ')),
+      el('td', STATUS[g.status] ?? g.status),
+      el('td', done, 'num'),
+      el('td', g.moves, 'num'),
+      el('td', g.rejected, 'num'),
+      el('td', g.pushesSent + ' / ' + g.pushesFailed, 'num'),
+      el('td', fmtTime(g.createdAt)),
+      el('td', fmtTime(g.lastActivityAt)),
+      el('td', fmtDur(g.spanMs)),
+    );
+    tr.addEventListener('click', () => showGame(g.code));
+    body.append(tr);
+  }
+  table.append(body);
+  box.append(table);
+}
+
+function showGame(code) {
+  selected = code;
+  const g = data.games.find((x) => x.code === code);
+  const box = $('detail');
+  box.replaceChildren();
+  if (!g) { box.hidden = true; return; }
+  box.hidden = false;
+  box.append(el('h2', 'Game ' + g.code + ' · ' + (STATUS[g.status] ?? g.status) + (g.handNo ? ' · hand ' + g.handNo : '')));
+
+  const pt = el('table');
+  const ph = el('tr');
+  ['Seat', 'Name', 'Joined', 'Moves', 'Declares', 'Rejected', 'Median wait', 'Longest wait', 'Push on'].forEach((h) => ph.append(el('th', h)));
+  const thead_ph = el('thead');
+  thead_ph.append(ph);
+  pt.append(thead_ph);
+  const pb = el('tbody');
+  for (const p of g.players) {
+    const tr = el('tr');
+    tr.append(
+      el('td', p.seat + 1),
+      el('td', p.name ?? '—'),
+      el('td', fmtTime(p.joinedAt)),
+      el('td', p.moves, 'num'),
+      el('td', p.declares, 'num'),
+      el('td', p.rejected, 'num'),
+      el('td', fmtDur(p.waitMs.medianMs), 'num'),
+      el('td', fmtDur(p.waitMs.maxMs), 'num'),
+      el('td', p.pushSubscribed ? 'Yes' : 'No'),
+    );
+    pb.append(tr);
+  }
+  pt.append(pb);
+  box.append(el('h2', 'Players'), wrap(pt));
+
+  box.append(el('h2', 'Hands'));
+  if (!g.hands.length) {
+    box.append(el('div', 'No hands started yet.', 'empty'));
+    return;
+  }
+  const ht = el('table');
+  const hh = el('tr');
+  ['Hand', 'Started', 'Length', 'Moves', 'Declared by', 'Scores', 'Winner'].forEach((h) => hh.append(el('th', h)));
+  const thead_hh = el('thead');
+  thead_hh.append(hh);
+  ht.append(thead_hh);
+  const hb = el('tbody');
+  for (const h of g.hands) {
+    const scores = h.scores
+      ? h.scores.map((s, i) => (g.names[i] ?? 'Seat ' + (i + 1)) + ' ' + s).join(' · ')
+      : (h.endedAt == null ? 'In progress' : '—');
+    const winner = h.endedAt == null ? '—' : h.winner == null ? 'Tie' : (g.names[h.winner] ?? 'Seat ' + (h.winner + 1));
+    const tr = el('tr');
+    tr.append(
+      el('td', h.hand),
+      el('td', fmtTime(h.startedAt)),
+      el('td', fmtDur(h.durationMs)),
+      el('td', h.moves, 'num'),
+      el('td', h.declaredBy == null ? '—' : (g.names[h.declaredBy] ?? '—')),
+      el('td', scores),
+      el('td', winner),
+    );
+    hb.append(tr);
+  }
+  ht.append(hb);
+  box.append(wrap(ht));
+  box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function wrap(node) {
+  const d = el('div');
+  d.style.overflowX = 'auto';
+  d.append(node);
+  return d;
+}
+
+function render() {
+  renderTiles();
+  renderGames();
+  if (selected) showGame(selected);
+}
+
+$('refresh').addEventListener('click', load);
+load();
+</script>
+</body>
+</html>

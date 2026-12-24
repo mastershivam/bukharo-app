@@ -6,6 +6,10 @@ Add a line under "Not deployed yet" with every change. After a deploy, move thos
 
 ## Deployed 2026-12-24
 
+- A dashboard at `/dashboard.html` shows totals and a table of every game, with a per-game view of players, hands and scores. It reads `/api/dashboard`, which needs `APP_PASSWORD` to be set.
+- New games are added to an index so the dashboard can list them. Games created before this deploy are not listed.
+- Every game keeps a log of its moves, rejected moves, joins, subscriptions and push results. Players read it at `/api/games/<code>/log`.
+- Per-game metrics (moves, waits, hands, scores, push results) at `/api/games/<code>/metrics`, for players only.
 - If you take a one-card discard pile, you can't throw that same card back on that turn.
 - The game line shows whether the Bukharo (the additional 13 cards) has been picked up.
 - You can meld before drawing or taking the pile, once someone has declared.
