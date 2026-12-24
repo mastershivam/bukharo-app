@@ -295,3 +295,14 @@ test('discarding your last card before a declaration is refused', () => {
   s.hands[0] = [card(5, 'D', 1)];
   assert.throws(() => applyMove(s, 0, { type: 'discard', card: s.hands[0][0].id }), /declare instead/);
 });
+
+test('a one-card pile cannot be thrown straight back', () => {
+  const pile = card(5, 'D', 1);
+  const s = base({ drawn: false });
+  s.discard = [pile];
+  s.hands[0] = [card(2, 'S'), card(9, 'C')];
+  const taken = applyMove(s, 0, { type: 'takePile' });
+  assert.throws(() => applyMove(taken, 0, { type: 'discard', card: pile.id }), /throw back/);
+  const ok = applyMove(taken, 0, { type: 'discard', card: card(2, 'S').id });
+  assert.equal(ok.discard.at(-1).id, card(2, 'S').id);
+});

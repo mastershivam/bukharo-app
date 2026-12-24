@@ -105,6 +105,7 @@ function endHand(s) {
 }
 
 function passTurn(s) {
+  s.lockedCard = null;
   s.drawn = false;
   s.justDeclared = false;
   s.downCard = null;
@@ -137,6 +138,8 @@ export function applyMove(state, seat, move, rng = Math.random) {
     case 'takePile':
       if (s.drawn) throw new Error('You already drew this turn');
       if (!s.discard.length) throw new Error('Discard pile is empty');
+      // Taking a one-card pile means that card cannot be thrown back this turn, which would be skipping a go.
+      s.lockedCard = s.discard.length === 1 ? s.discard[0].id : null;
       s.hands[seat].push(...s.discard);
       s.discard = [];
       s.drawn = true;
@@ -149,6 +152,7 @@ export function applyMove(state, seat, move, rng = Math.random) {
       groups.forEach((g) => checkIds(g));
       const all = groups.flat();
       checkIds([...all, move.discard]);
+      if (move.discard === s.lockedCard) throw new Error("You can't throw back the card you just picked up");
       if (all.length !== s.hands[seat].length - 1) throw new Error('Meld all cards but one to declare');
       const discarded = takeFromHand(s, seat, [move.discard])[0];
       const groupCards = groups.map((g) => takeFromHand(s, seat, g));
@@ -192,6 +196,7 @@ export function applyMove(state, seat, move, rng = Math.random) {
     case 'discard': {
       if (!s.drawn) throw new Error('Draw or take the pile first');
       if (!Number.isInteger(move.card)) throw new Error('Bad card selection');
+      if (move.card === s.lockedCard) throw new Error("You can't throw back the card you just picked up");
       if (s.declarer === null && s.hands[seat].length === 1) throw new Error('With one card left, declare instead of discarding');
       s.discard.push(takeFromHand(s, seat, [move.card])[0]);
       if (s.declarer !== null && !s.hands[seat].length) {

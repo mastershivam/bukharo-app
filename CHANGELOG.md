@@ -4,7 +4,7 @@ Add a line under "Not deployed yet" with every change. After a deploy, move thos
 
 ## Not deployed yet
 
-_Nothing yet._
+- If you take a one-card discard pile, you can't throw that same card back on that turn.
 
 ## Deployed 2026-12-24
 
