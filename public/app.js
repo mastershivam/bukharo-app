@@ -536,6 +536,7 @@ function onDragMove(e) {
     } catch {}
   }
   follow(p, e);
+  markDrop(e);
   // Hit-test the cards' layout slots, not what is painted: cards still sliding would make the order flicker.
   const hand = $('hand');
   const box = hand.getBoundingClientRect();
@@ -570,11 +571,45 @@ function onDragMove(e) {
   flipHand(before);
 }
 
+// Drop a dragged hand card on the discard pile to discard it, or on one of your melds to add it to that meld.
+function dropTarget(e) {
+  const hit = document.elementFromPoint(e.clientX, e.clientY); // the dragged card has pointer-events: none
+  const meld = hit?.closest('#my-melds .meld');
+  if (meld) return { kind: 'meld', index: [...$('my-melds').children].indexOf(meld) };
+  if (hit?.closest('.discard')) return { kind: 'discard' };
+  return null;
+}
+
+function canDropNow() {
+  const v = S.payload?.view;
+  return Boolean(v) && v.phase === 'play' && v.turn === seatOf(S.payload) && v.drawn;
+}
+
+function markDrop(e) {
+  const t = canDropNow() ? dropTarget(e) : null;
+  document.querySelector('.discard')?.classList.toggle('drop-hot', t?.kind === 'discard');
+  $('my-melds').classList.toggle('drop-hot', t?.kind === 'meld');
+}
+
+function clearDrop() {
+  document.querySelector('.discard')?.classList.remove('drop-hot');
+  $('my-melds').classList.remove('drop-hot');
+}
+
+function dropMove(e, id) {
+  const t = canDropNow() ? dropTarget(e) : null;
+  if (!t) return null;
+  if (t.kind === 'discard') return { type: 'discard', card: id };
+  const meld = S.payload.view.melds[seatOf(S.payload)][t.index];
+  return meld ? { type: 'add', meldId: meld.id, cards: [id] } : null;
+}
+
 function follow(p, e) {
   p.el.style.translate = `${e.clientX - p.x}px ${e.clientY - p.y}px`;
 }
 
 function finishDrag(el, keep) {
+  clearDrop();
   el.classList.remove('dragging');
   el.style.translate = '';
   S.dragEndAt = Date.now();
@@ -587,7 +622,10 @@ function onDragEnd(e) {
   const drag = S.drag;
   S.press = null;
   S.drag = null;
-  if (drag) finishDrag(drag.el, true);
+  if (!drag) return;
+  const move = dropMove(e, drag.id);
+  finishDrag(drag.el, !move);
+  if (move) send(move);
 }
 
 function onDragCancel(e) {
