@@ -10,7 +10,7 @@ Add a line under "Not deployed yet" with every change. After a deploy, move thos
 - A banner and falling suits when someone declares or finishes.
 - Drag a card from your hand onto the discard pile to discard it, or onto one of your melds to add it.
 - You can't discard your last card before declaring. Declare instead.
-- After someone has declared, you can go out by declaring: group everything (two runs needed) and declare with your last card.
+- After someone has declared and you have melded, Declare with your last card to go out.
 
 ## Live (deployed before the changelog started, 2026-12-23 to 2026-12-24)
 

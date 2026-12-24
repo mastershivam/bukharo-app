@@ -506,6 +506,7 @@ function declare() {
   const stagedIds = new Set(S.staged.flat());
   const left = v.hand.filter((c) => !stagedIds.has(c.id));
   if (left.length !== 1) return setStatus('Group all cards but one before declaring');
+  if (v.declarer !== null) return send({ type: 'discard', card: left[0].id }); // going out after someone else declared
   send({ type: 'declare', melds: S.staged, discard: left[0].id });
 }
 
@@ -822,11 +823,11 @@ function renderGame() {
   }
 
   $('group').disabled = !(playing && !opened && selCards.length >= 3 && validMeld(selCards));
-  $('declare').disabled = !(canAct && loose.length === 1 && twoRuns && (!declared || !opened));
+  // After someone else declared, your melded cards plus the last card go out: Declare sends that last card.
+  $('declare').disabled = !(canAct && loose.length === 1 && (declared ? opened : twoRuns));
   $('meld').disabled = !(canAct && declared && (opened ? S.sel.size > 0 : twoRuns));
   // Before a declaration, your last card is the declaration itself, so Discard is off; after one, the last card goes out as Finish.
   $('discard').disabled = !(canAct && S.sel.size === 1 && (loose.length > 1 || (declared && opened)));
-  $('discard').textContent = declared && loose.length === 1 ? 'Finish' : 'Discard';
   $('pass').hidden = !(playing && v.canPass);
   $('group').hidden = $('declare').hidden = !$('pass').hidden; // unusable then, and five buttons do not fit a phone
   renderSummary(v, me, names, others);
