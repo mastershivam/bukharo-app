@@ -44,6 +44,9 @@ export function summarize(game, entries) {
     return hands.get(h);
   };
 
+  const moveLog = []; // every accepted turn action, oldest first
+  const rejects = []; // every refused action
+  const pushes = []; // every push attempt
   let moves = 0;
   let rejected = 0;
   let pushesSent = 0;
@@ -54,6 +57,7 @@ export function summarize(game, entries) {
     if (e.type === 'push') {
       if (e.ok) pushesSent++;
       else pushesFailed++;
+      pushes.push({ at: e.at, seat: e.seat, name: e.name, ok: e.ok, status: e.status ?? null, error: e.error ?? null });
       continue;
     }
     const p = players[e.seat];
@@ -66,6 +70,7 @@ export function summarize(game, entries) {
     if (!e.ok) {
       rejected++;
       p.rejected++;
+      rejects.push({ at: e.at, seat: e.seat, name: e.name, type: e.type, error: e.error ?? null, handNo: e.handNo });
       continue;
     }
     if (!TURN_TYPES.has(e.type)) continue;
@@ -73,7 +78,9 @@ export function summarize(game, entries) {
     moves++;
     p.moves++;
     bump(p.byType, e.type);
-    if (lastTurnAt != null) p.waitsMs.push(e.at - lastTurnAt);
+    const wait = lastTurnAt != null ? e.at - lastTurnAt : null;
+    if (wait != null) p.waitsMs.push(wait);
+    moveLog.push({ at: e.at, seat: e.seat, name: e.name, type: e.type, handNo: e.handNo, waitMs: wait });
     lastTurnAt = e.at;
 
     const cur = ensureHand(e.handNo, e.at);
@@ -105,6 +112,9 @@ export function summarize(game, entries) {
     pushesSent,
     pushesFailed,
     hands: [...hands.values()].sort((a, b) => a.hand - b.hand),
+    moveLog,
+    rejects,
+    pushes,
     players: players.map(({ waitsMs, ...p }) => ({
       ...p,
       waitMs: {

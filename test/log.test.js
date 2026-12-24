@@ -68,3 +68,21 @@ test('overview: totals and rates across games', () => {
   assert.equal(t.rejectedRate, 2 / 12);
   assert.equal(t.pushFailRate, 1 / 5);
 });
+
+test('summarize: drill-down lists for moves, rejections and pushes', () => {
+  const entries = [
+    { seq: 1, type: 'create', seat: 0, name: 'Ann', ok: true, at: 1000 },
+    { seq: 2, type: 'join', seat: 1, name: 'Bo', ok: true, at: 2000, handNo: null, handNoAfter: 1, phaseAfter: 'play' },
+    { seq: 3, type: 'draw', seat: 0, name: 'Ann', ok: true, at: 5000, handNo: 1, handNoAfter: 1, phaseAfter: 'play' },
+    { seq: 4, type: 'discard', seat: 1, name: 'Bo', ok: false, error: 'Not your turn', at: 6000, handNo: 1, handNoAfter: 1, phaseAfter: 'play' },
+    { seq: 5, type: 'push', seat: 1, name: 'Bo', ok: false, status: 404, at: 7000 },
+  ];
+  const m = summarize({ code: 'abcd1234', names: ['Ann', 'Bo'], subs: [null, null], state: null }, entries);
+  assert.equal(m.moveLog.length, 1);
+  assert.deepEqual(m.moveLog[0], { at: 5000, seat: 0, name: 'Ann', type: 'draw', handNo: 1, waitMs: 4000 });
+  assert.equal(m.rejects.length, 1);
+  assert.equal(m.rejects[0].error, 'Not your turn');
+  assert.equal(m.pushes.length, 1);
+  assert.equal(m.pushes[0].ok, false);
+  assert.equal(m.pushes[0].status, 404);
+});

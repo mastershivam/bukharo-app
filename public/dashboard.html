@@ -26,9 +26,13 @@
   tr.click { cursor:pointer; }
   tr.click:hover td { background:#f0f6fc; }
   tr.sel td { background:#e6f0fb; }
+  .click-cell { cursor:pointer; color:var(--accent); }
+  .click-cell:hover { text-decoration:underline; }
+  .tile.click { cursor:pointer; }
+  .tile.click:hover { border-color:var(--accent); }
   .num { text-align:right; }
   .empty { color:var(--muted); padding:12px 0; }
-  .muted { color:var(--muted); }
+  .muted { color:var(--muted); margin-bottom:8px; }
 </style>
 </head>
 <body>
@@ -37,11 +41,13 @@
   <div><span id="status" class="muted">Loading…</span> <button id="refresh" type="button">Refresh</button></div>
 </header>
 <main>
+  <div class="muted">Click any tile or figure to see the detail behind it.</div>
   <div class="tiles" id="tiles"></div>
   <section>
     <h2>Games</h2>
     <div id="games"></div>
   </section>
+  <section id="drill" hidden></section>
   <section id="detail" hidden></section>
 </main>
 <script>
@@ -51,6 +57,11 @@ let data = null;
 let selected = null;
 
 const STATUS = { waiting: 'Waiting for players', play: 'In play', handOver: 'Between hands', matchOver: 'Match over' };
+const GAME_COLS = ['Game', 'Players', 'Status', 'Hands done', 'Moves', 'Last activity'];
+const HAND_COLS = ['Game', 'Hand', 'Length', 'Moves', 'Declared by', 'Scores', 'Winner'];
+const MOVE_COLS = ['Game', 'When', 'Player', 'Action', 'Hand', 'Wait'];
+const REJECT_COLS = ['Game', 'When', 'Player', 'Action', 'Error'];
+const PUSH_COLS = ['Game', 'When', 'Player', 'Result', 'Status', 'Error'];
 
 function el(tag, text, cls) {
   const n = document.createElement(tag);
@@ -69,6 +80,9 @@ const fmtDur = (ms) => {
 };
 const pct = (x) => (x == null ? '—' : (x * 100).toFixed(1) + '%');
 const setStatus = (text) => { $('status').textContent = text; };
+const nameOf = (g, seat) => (seat == null ? '—' : (g.names[seat] ?? 'Seat ' + (seat + 1)));
+const scoresText = (g, h) => (h.scores ? h.scores.map((s, i) => nameOf(g, i) + ' ' + s).join(' · ') : (h.endedAt == null ? 'In progress' : '—'));
+const winnerText = (g, h) => (h.endedAt == null ? '—' : h.winner == null ? 'Tie' : nameOf(g, h.winner));
 
 async function load() {
   setStatus('Loading…');
@@ -87,25 +101,129 @@ async function load() {
   setStatus('Updated ' + new Date(body.generatedAt).toLocaleTimeString());
 }
 
+// Row builders. Each returns { at, cells, open } so drill tables can sort and link.
+const gameRow = (g) => ({
+  at: g.lastActivityAt,
+  cells: [g.code, g.names.filter(Boolean).join(', '), STATUS[g.status] ?? g.status, g.hands.filter((h) => h.endedAt != null).length, g.moves, fmtTime(g.lastActivityAt)],
+  open: () => showGame(g.code),
+});
+const handRow = (g, h) => ({
+  at: h.startedAt,
+  cells: [g.code, h.hand, fmtDur(h.durationMs), h.moves, nameOf(g, h.declaredBy), scoresText(g, h), winnerText(g, h)],
+  open: () => showGame(g.code),
+});
+const moveRow = (g, m) => ({
+  at: m.at,
+  cells: [g.code, fmtTime(m.at), m.name ?? nameOf(g, m.seat), m.type, m.handNo ?? '—', m.waitMs == null ? '—' : fmtDur(m.waitMs)],
+  open: () => showGame(g.code),
+});
+const rejectRow = (g, r) => ({
+  at: r.at,
+  cells: [g.code, fmtTime(r.at), r.name ?? nameOf(g, r.seat), r.type ?? '—', r.error ?? '—'],
+  open: () => showGame(g.code),
+});
+const pushRow = (g, p) => ({
+  at: p.at,
+  cells: [g.code, fmtTime(p.at), p.name ?? nameOf(g, p.seat), p.ok ? 'Sent' : 'Failed', p.status ?? '—', p.error ?? ''],
+  open: () => showGame(g.code),
+});
+
+const byTime = (rows) => rows.sort((a, b) => (b.at ?? 0) - (a.at ?? 0));
+const acrossGames = (fn) => byTime(data.games.flatMap((g) => fn(g)));
+const statusDrill = (title, status) => ({
+  title,
+  cols: GAME_COLS,
+  rows: data.games.filter((g) => g.status === status).map(gameRow),
+});
+
+// Headline tiles: each maps to the drill that lists what the number counts.
+const TILE_DRILLS = {
+  games: () => ({ title: 'All games', cols: GAME_COLS, rows: data.games.map(gameRow) }),
+  inPlay: () => statusDrill('Games in play', 'play'),
+  betweenHands: () => statusDrill('Games between hands', 'handOver'),
+  matchOver: () => statusDrill('Games with a finished match', 'matchOver'),
+  waiting: () => statusDrill('Games waiting for players', 'waiting'),
+  handsCompleted: () => ({
+    title: 'Hands completed',
+    cols: HAND_COLS,
+    rows: acrossGames((g) => g.hands.filter((h) => h.endedAt != null).map((h) => handRow(g, h))),
+  }),
+  moves: () => ({ title: 'Moves', cols: MOVE_COLS, rows: acrossGames((g) => g.moveLog.map((m) => moveRow(g, m))) }),
+  rejected: () => ({ title: 'Rejected moves', cols: REJECT_COLS, rows: acrossGames((g) => g.rejects.map((r) => rejectRow(g, r))) }),
+  pushesSent: () => ({ title: 'Pushes sent', cols: PUSH_COLS, rows: acrossGames((g) => g.pushes.filter((p) => p.ok).map((p) => pushRow(g, p))) }),
+  pushFailures: () => ({ title: 'Push failures', cols: PUSH_COLS, rows: acrossGames((g) => g.pushes.filter((p) => !p.ok).map((p) => pushRow(g, p))) }),
+};
+
+// Figures in one game's row, and in one game's detail.
+const gameDrill = {
+  hands: (g) => ({ title: 'Hands in game ' + g.code, cols: HAND_COLS, rows: g.hands.map((h) => handRow(g, h)) }),
+  moves: (g, list = g.moveLog, label = 'Moves') => ({ title: label + ' in game ' + g.code, cols: MOVE_COLS, rows: byTime(list.map((m) => moveRow(g, m))) }),
+  rejected: (g, list = g.rejects, label = 'Rejected moves') => ({ title: label + ' in game ' + g.code, cols: REJECT_COLS, rows: byTime(list.map((r) => rejectRow(g, r))) }),
+  pushes: (g, list = g.pushes, label = 'Pushes') => ({ title: label + ' in game ' + g.code, cols: PUSH_COLS, rows: byTime(list.map((p) => pushRow(g, p))) }),
+  waits: (g, seat) => ({
+    title: 'Waits for ' + nameOf(g, seat) + ' in game ' + g.code,
+    cols: MOVE_COLS,
+    rows: g.moveLog.filter((m) => m.seat === seat && m.waitMs != null).sort((a, b) => b.waitMs - a.waitMs).map((m) => moveRow(g, m)),
+  }),
+};
+
+function openDrill(spec) {
+  const box = $('drill');
+  box.replaceChildren();
+  box.hidden = false;
+  box.append(el('h2', spec.title));
+  if (!spec.rows.length) {
+    box.append(el('div', 'Nothing to show.', 'empty'));
+  } else {
+    const t = el('table');
+    const thead = el('thead');
+    const hr = el('tr');
+    spec.cols.forEach((c) => hr.append(el('th', c)));
+    thead.append(hr);
+    t.append(thead);
+    const tb = el('tbody');
+    for (const row of spec.rows) {
+      const tr = el('tr', null, row.open ? 'click' : null);
+      row.cells.forEach((v) => tr.append(el('td', v)));
+      if (row.open) tr.addEventListener('click', row.open);
+      tb.append(tr);
+    }
+    t.append(tb);
+    box.append(wrap(t));
+  }
+  box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// A cell that opens a drill when clicked. Stops the row's own click from firing too.
+function linkCell(td, open) {
+  td.classList.add('click-cell');
+  td.addEventListener('click', (e) => {
+    e.stopPropagation();
+    open();
+  });
+  return td;
+}
+
 function renderTiles() {
   const o = data.overview;
   const tiles = [
-    ['Games', o.games],
-    ['In play', o.inPlay],
-    ['Between hands', o.betweenHands],
-    ['Match over', o.matchOver],
-    ['Waiting for players', o.waiting],
-    ['Hands completed', o.handsCompleted],
-    ['Moves', o.moves],
-    ['Rejected moves', pct(o.rejectedRate)],
-    ['Pushes sent', o.pushesSent],
-    ['Push failures', pct(o.pushFailRate)],
+    ['Games', o.games, 'games'],
+    ['In play', o.inPlay, 'inPlay'],
+    ['Between hands', o.betweenHands, 'betweenHands'],
+    ['Match over', o.matchOver, 'matchOver'],
+    ['Waiting for players', o.waiting, 'waiting'],
+    ['Hands completed', o.handsCompleted, 'handsCompleted'],
+    ['Moves', o.moves, 'moves'],
+    ['Rejected moves', pct(o.rejectedRate), 'rejected'],
+    ['Pushes sent', o.pushesSent, 'pushesSent'],
+    ['Push failures', pct(o.pushFailRate), 'pushFailures'],
   ];
   const box = $('tiles');
   box.replaceChildren();
-  for (const [label, value] of tiles) {
-    const t = el('div', null, 'tile');
+  for (const [label, value, key] of tiles) {
+    const t = el('div', null, 'tile click');
     t.append(el('div', label, 'label'), el('div', value, 'value'));
+    t.addEventListener('click', () => openDrill(TILE_DRILLS[key]()));
     box.append(t);
   }
 }
@@ -119,34 +237,33 @@ function renderGames() {
     return;
   }
   const table = el('table');
+  const thead = el('thead');
   const head = el('tr');
-  ['Code', 'Players', 'Status', 'Hands done', 'Moves', 'Rejected', 'Pushes ok / failed', 'Created', 'Last activity', 'Length'].forEach((h) =>
-    head.append(el('th', h)),
-  );
-  const thead_head = el('thead');
-  thead_head.append(head);
-  table.append(thead_head);
+  ['Code', 'Players', 'Status', 'Hands done', 'Moves', 'Rejected', 'Pushes ok / failed', 'Created', 'Last activity', 'Length'].forEach((h) => head.append(el('th', h)));
+  thead.append(head);
+  table.append(thead);
   const body = el('tbody');
   for (const g of games) {
     const tr = el('tr', null, 'click' + (selected === g.code ? ' sel' : ''));
     const done = g.hands.filter((h) => h.endedAt != null).length;
+    const open = () => showGame(g.code);
     tr.append(
       el('td', g.code),
-      el('td', g.names.filter(Boolean).join(', ')),
-      el('td', STATUS[g.status] ?? g.status),
-      el('td', done, 'num'),
-      el('td', g.moves, 'num'),
-      el('td', g.rejected, 'num'),
-      el('td', g.pushesSent + ' / ' + g.pushesFailed, 'num'),
-      el('td', fmtTime(g.createdAt)),
-      el('td', fmtTime(g.lastActivityAt)),
-      el('td', fmtDur(g.spanMs)),
+      linkCell(el('td', g.names.filter(Boolean).join(', ')), open),
+      linkCell(el('td', STATUS[g.status] ?? g.status), open),
+      linkCell(el('td', done, 'num'), () => openDrill(gameDrill.hands(g))),
+      linkCell(el('td', g.moves, 'num'), () => openDrill(gameDrill.moves(g))),
+      linkCell(el('td', g.rejected, 'num'), () => openDrill(gameDrill.rejected(g))),
+      linkCell(el('td', g.pushesSent + ' / ' + g.pushesFailed, 'num'), () => openDrill(gameDrill.pushes(g))),
+      linkCell(el('td', fmtTime(g.createdAt)), open),
+      linkCell(el('td', fmtTime(g.lastActivityAt)), open),
+      linkCell(el('td', fmtDur(g.spanMs), 'num'), () => openDrill(gameDrill.hands(g))),
     );
-    tr.addEventListener('click', () => showGame(g.code));
+    tr.addEventListener('click', open);
     body.append(tr);
   }
   table.append(body);
-  box.append(table);
+  box.append(wrap(table));
 }
 
 function showGame(code) {
@@ -159,11 +276,11 @@ function showGame(code) {
   box.append(el('h2', 'Game ' + g.code + ' · ' + (STATUS[g.status] ?? g.status) + (g.handNo ? ' · hand ' + g.handNo : '')));
 
   const pt = el('table');
-  const ph = el('tr');
-  ['Seat', 'Name', 'Joined', 'Moves', 'Declares', 'Rejected', 'Median wait', 'Longest wait', 'Push on'].forEach((h) => ph.append(el('th', h)));
-  const thead_ph = el('thead');
-  thead_ph.append(ph);
-  pt.append(thead_ph);
+  const phead = el('tr');
+  ['Seat', 'Name', 'Joined', 'Moves', 'Declares', 'Rejected', 'Median wait', 'Longest wait', 'Push on'].forEach((h) => phead.append(el('th', h)));
+  const pthead = el('thead');
+  pthead.append(phead);
+  pt.append(pthead);
   const pb = el('tbody');
   for (const p of g.players) {
     const tr = el('tr');
@@ -171,12 +288,12 @@ function showGame(code) {
       el('td', p.seat + 1),
       el('td', p.name ?? '—'),
       el('td', fmtTime(p.joinedAt)),
-      el('td', p.moves, 'num'),
-      el('td', p.declares, 'num'),
-      el('td', p.rejected, 'num'),
-      el('td', fmtDur(p.waitMs.medianMs), 'num'),
-      el('td', fmtDur(p.waitMs.maxMs), 'num'),
-      el('td', p.pushSubscribed ? 'Yes' : 'No'),
+      linkCell(el('td', p.moves, 'num'), () => openDrill(gameDrill.moves(g, g.moveLog.filter((m) => m.seat === p.seat), 'Moves by ' + p.name))),
+      linkCell(el('td', p.declares, 'num'), () => openDrill(gameDrill.moves(g, g.moveLog.filter((m) => m.seat === p.seat && m.type === 'declare'), 'Declares by ' + p.name))),
+      linkCell(el('td', p.rejected, 'num'), () => openDrill(gameDrill.rejected(g, g.rejects.filter((r) => r.seat === p.seat), 'Rejected moves by ' + p.name))),
+      linkCell(el('td', fmtDur(p.waitMs.medianMs), 'num'), () => openDrill(gameDrill.waits(g, p.seat))),
+      linkCell(el('td', fmtDur(p.waitMs.maxMs), 'num'), () => openDrill(gameDrill.waits(g, p.seat))),
+      linkCell(el('td', p.pushSubscribed ? 'Yes' : 'No'), () => openDrill(gameDrill.pushes(g, g.pushes.filter((x) => x.seat === p.seat), 'Pushes to ' + p.name))),
     );
     pb.append(tr);
   }
@@ -189,26 +306,22 @@ function showGame(code) {
     return;
   }
   const ht = el('table');
-  const hh = el('tr');
-  ['Hand', 'Started', 'Length', 'Moves', 'Declared by', 'Scores', 'Winner'].forEach((h) => hh.append(el('th', h)));
-  const thead_hh = el('thead');
-  thead_hh.append(hh);
-  ht.append(thead_hh);
+  const hhead = el('tr');
+  ['Hand', 'Started', 'Length', 'Moves', 'Declared by', 'Scores', 'Winner'].forEach((h) => hhead.append(el('th', h)));
+  const hthead = el('thead');
+  hthead.append(hhead);
+  ht.append(hthead);
   const hb = el('tbody');
   for (const h of g.hands) {
-    const scores = h.scores
-      ? h.scores.map((s, i) => (g.names[i] ?? 'Seat ' + (i + 1)) + ' ' + s).join(' · ')
-      : (h.endedAt == null ? 'In progress' : '—');
-    const winner = h.endedAt == null ? '—' : h.winner == null ? 'Tie' : (g.names[h.winner] ?? 'Seat ' + (h.winner + 1));
     const tr = el('tr');
     tr.append(
       el('td', h.hand),
       el('td', fmtTime(h.startedAt)),
-      el('td', fmtDur(h.durationMs)),
-      el('td', h.moves, 'num'),
-      el('td', h.declaredBy == null ? '—' : (g.names[h.declaredBy] ?? '—')),
-      el('td', scores),
-      el('td', winner),
+      el('td', fmtDur(h.durationMs), 'num'),
+      linkCell(el('td', h.moves, 'num'), () => openDrill(gameDrill.moves(g, g.moveLog.filter((m) => m.handNo === h.hand), 'Moves in hand ' + h.hand))),
+      el('td', nameOf(g, h.declaredBy)),
+      el('td', scoresText(g, h)),
+      el('td', winnerText(g, h)),
     );
     hb.append(tr);
   }
