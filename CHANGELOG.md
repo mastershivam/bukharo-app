@@ -6,6 +6,7 @@ Add a line under "Not deployed yet" with every change. After a deploy, move thos
 
 ## Deployed 2026-12-24
 
+- My games is split into "My turn" (games waiting on you) and "Their turn" (everything else, including finished hands, finished matches and invites).
 - Every dashboard tile and figure opens the detail behind it: the games, hands, moves, rejected moves, pushes and waits behind each number.
 - The home screen says whether notifications are on, off, blocked or not available on this device.
 - No push is sent to a player who has the app open (polled or moved within the last 10 seconds). Presence is only tracked from the game screen.

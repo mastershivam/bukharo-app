@@ -375,6 +375,11 @@ async function acceptJoin() {
 
 // ---------- home ----------
 
+function rowIsMyTurn(p) {
+  const me = seatOf(p);
+  return me >= 0 && Boolean(p.view) && p.view.phase !== 'handOver' && p.view.phase !== 'matchOver' && p.view.turn === me;
+}
+
 function gameRow({ code, p, err }) {
   let opp = '';
   let status = err || '';
@@ -414,7 +419,10 @@ async function renderHome() {
   $('nogames').hidden = S.games.length > 0;
   if (!S.games.length) {
     S.homeJson = '';
-    $('games').replaceChildren();
+    $('myturn').replaceChildren();
+    $('theirturn').replaceChildren();
+    $('h-myturn').hidden = true;
+    $('h-theirturn').hidden = true;
     return;
   }
   const rows = await Promise.all(
@@ -429,7 +437,13 @@ async function renderHome() {
   const json = JSON.stringify(rows);
   if (json === S.homeJson) return;
   S.homeJson = json;
-  $('games').replaceChildren(...rows.map(gameRow));
+  // Split by whose move it is: "My turn" is the games waiting on me, everything else is "Their turn".
+  const mine = rows.filter((r) => r.p && rowIsMyTurn(r.p));
+  const theirs = rows.filter((r) => !mine.includes(r));
+  $('myturn').replaceChildren(...mine.map(gameRow));
+  $('theirturn').replaceChildren(...theirs.map(gameRow));
+  $('h-myturn').hidden = mine.length === 0;
+  $('h-theirturn').hidden = theirs.length === 0;
 }
 
 // ---------- game table ----------
