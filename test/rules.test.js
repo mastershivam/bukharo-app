@@ -314,3 +314,15 @@ test('melding is allowed before drawing once someone has declared', () => {
   const out = applyMove(s, 0, { type: 'meld', cards: [card(7, 'H').id, card(7, 'D').id, card(7, 'C').id] });
   assert.equal(out.melds[0].length, 2);
 });
+
+test('5 and 6 players: four decks, each hand of 13 and the extra pile dealt', () => {
+  for (const n of [5, 6]) {
+    const s = newMatch(seeded(3), n);
+    assert.equal(s.hands.length, n);
+    assert.ok(s.hands.every((h) => h.length === 13));
+    assert.equal(s.extra.length, 13);
+    const all = [...s.hands.flat(), ...s.extra, ...s.stock, ...s.discard];
+    assert.equal(all.length, 208);
+    assert.equal(new Set(all.map((c) => c.id)).size, 208);
+  }
+});

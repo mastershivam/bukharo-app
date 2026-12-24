@@ -19,10 +19,10 @@ function shuffle(arr, rng) {
   return arr;
 }
 
-// 2 to 4 players, each for themselves. Two decks for two players, three otherwise; ids are unique.
+// 2 to 6 players, each for themselves. Two decks for two players, three for three or four, four for five or six; ids are unique.
 function dealHand(starter, players, rng) {
   const deck = [];
-  for (let d = 0; d < (players === 2 ? 2 : 3); d++)
+  for (let d = 0; d < (players === 2 ? 2 : players <= 4 ? 3 : 4); d++)
     SUITS.forEach((s, si) => {
       for (let r = 1; r <= 13; r++) deck.push({ id: d * 52 + si * 13 + r - 1, r, s });
     });

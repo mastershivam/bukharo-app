@@ -132,7 +132,7 @@ export class Game extends DurableObject {
 
   async create({ code, name, players = 2 }) {
     if (await this.ctx.storage.get('game')) throw new HttpError(409, 'Code taken, try again');
-    if (![2, 3, 4].includes(players)) throw new HttpError(400, 'Choose 2, 3 or 4 players');
+    if (![2, 3, 4, 5, 6].includes(players)) throw new HttpError(400, 'Choose 2 to 6 players');
     const names = Array(players).fill(null);
     names[0] = cleanName(name);
     const game = { code, names, state: null, subs: Array(players).fill(null) };
