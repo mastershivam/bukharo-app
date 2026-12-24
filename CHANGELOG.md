@@ -5,7 +5,7 @@ Add a line under "Not deployed yet" with every change. After a deploy, move thos
 ## Not deployed yet
 
 - If you take a one-card discard pile, you can't throw that same card back on that turn.
-- The game line shows whether the additional 13 cards have been picked up.
+- The game line shows whether the Bukharo (the additional 13 cards) has been picked up.
 
 ## Deployed 2026-12-24
 
