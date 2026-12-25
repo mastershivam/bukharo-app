@@ -4,11 +4,11 @@ Add a line under "Not deployed yet" with every change. After a deploy, move thos
 
 ## Not deployed yet
 
-- README.md describes the system architecture, code architecture and game rules. Keep it current with every change.
-- The shared password is changed as a Worker secret (`APP_PASSWORD`), with no code change. See the README.
-
 ## Deployed 2026-12-24
 
+- Three identical cards (same rank and suit) count as one of the two pure sequences needed for a first meld.
+- README.md describes the system architecture, code architecture and game rules. Keep it current with every change.
+- The shared password is changed as a Worker secret (`APP_PASSWORD`), with no code change. See the README.
 - My games is split into "My turn" (games waiting on you) and "Their turn" (everything else, including finished hands, finished matches and invites).
 - Every dashboard tile and figure opens the detail behind it: the games, hands, moves, rejected moves, pushes and waits behind each number.
 - The home screen says whether notifications are on, off, blocked or not available on this device.
