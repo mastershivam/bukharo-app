@@ -5,6 +5,7 @@ Add a line under "Not deployed yet" with every change. After a deploy, move thos
 ## Not deployed yet
 
 - README.md describes the system architecture, code architecture and game rules. Keep it current with every change.
+- The shared password is changed as a Worker secret (`APP_PASSWORD`), with no code change. See the README.
 
 ## Deployed 2026-12-24
 

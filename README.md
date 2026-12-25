@@ -105,6 +105,7 @@ Limits: names are 1 to 20 characters after trimming, and names are matched case-
 **Secrets and configuration**
 
 - `APP_PASSWORD`: shared password for everything under `/api`, and required for the dashboard.
+  To change it, run `npx wrangler secret put APP_PASSWORD` and enter the new value when asked. The value is stored only as a Worker secret, never in the repo. The new value applies from the next request, and everyone must use it in the password field.
 - `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_JWK`, `VAPID_SUBJECT`: turn alerts. Without them, pushes are skipped and the app still works.
 
 **Tests and deploy**
