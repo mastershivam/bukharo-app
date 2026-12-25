@@ -64,8 +64,13 @@ export function validMeld(cards) {
 }
 
 // A player's first cards on the table must include two runs (a valid meld that is not a set).
+// Three identical cards (same rank and suit, from different decks) also count as a pure sequence.
+function isPureSequence(g) {
+  return g.some((c) => c.r !== g[0].r) || g.every((c) => c.r === g[0].r && c.s === g[0].s);
+}
+
 function requireTwoRuns(groups) {
-  if (groups.filter((g) => g.some((c) => c.r !== g[0].r)).length < 2)
+  if (groups.filter(isPureSequence).length < 2)
     throw new Error('Your first melds need at least two runs');
 }
 

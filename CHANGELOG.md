@@ -21,6 +21,7 @@ Add a line under "Not deployed yet" with every change. After a deploy, move thos
 - The game line shows whether the Bukharo (the additional 13 cards) has been picked up.
 - You can meld before drawing or taking the pile, once someone has declared.
 - 5 and 6 player games, using four decks.
+- Three identical cards (same rank and suit) count as a pure sequence for the two-run rule.
 - After picking up the extra 13, you can end your turn without discarding.
 - A player's first melds need at least two runs.
 - The declaring or finishing card shows face down, then flips.

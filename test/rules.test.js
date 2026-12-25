@@ -326,3 +326,14 @@ test('5 and 6 players: four decks, each hand of 13 and the extra pile dealt', ()
     assert.equal(new Set(all.map((c) => c.id)).size, 208);
   }
 });
+
+test('three identical cards count as a pure sequence for the two runs', () => {
+  const triple = (r, s) => [card(r, s, 0), card(r, s, 1), card(r, s, 2)];
+  const a = triple(7, 'H');
+  const b = triple(9, 'S');
+  const last = card(2, 'C', 3);
+  const s = base({ drawn: true });
+  s.hands[0] = [...a, ...b, last];
+  const out = applyMove(s, 0, { type: 'declare', melds: [a.map((c) => c.id), b.map((c) => c.id)], discard: last.id });
+  assert.equal(out.declarer, 0);
+});

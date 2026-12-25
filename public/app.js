@@ -743,8 +743,12 @@ function renderGame() {
   const opened = v.melds[me].length > 0; // until then, melds are staged and go down together
   S.staged = opened ? [] : S.staged.filter((g) => g.every((id) => handIds.has(id)));
   const stagedIds = new Set(S.staged.flat());
-  const twoRuns =
-    S.staged.filter((g) => new Set(g.map((id) => mine.find((c) => c.id === id).r)).size > 1).length >= 2;
+  // Mirrors isPureSequence in src/rules.js: a run, or three identical cards.
+  const pure = (g) => {
+    const cs = g.map((id) => mine.find((c) => c.id === id));
+    return cs.some((c) => c.r !== cs[0].r) || cs.every((c) => c.r === cs[0].r && c.s === cs[0].s);
+  };
+  const twoRuns = S.staged.filter(pure).length >= 2;
   const loose = orderHand(mine, v.handNo).filter((c) => !stagedIds.has(c.id));
   S.sel = new Set([...S.sel].filter((id) => loose.some((c) => c.id === id)));
   const selCards = loose.filter((c) => S.sel.has(c.id));

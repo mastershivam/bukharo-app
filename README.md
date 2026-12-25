@@ -148,7 +148,7 @@ A meld is at least 3 and at most 13 cards.
 
 ### First melds
 
-A player's first cards on the table must include **at least two runs**. This applies to the first meld action, and to declaring. Sets do not count towards the two.
+A player's first cards on the table must include **at least two runs**. This applies to the first meld action, and to declaring. Sets do not count towards the two, except **three identical cards** (same rank and same suit, from different decks), which count as a pure sequence.
 
 ### Declaring (going down)
 
