@@ -4,6 +4,8 @@ Add a line under "Not deployed yet" with every change. After a deploy, move thos
 
 ## Not deployed yet
 
+- README.md describes the system architecture, code architecture and game rules. Keep it current with every change.
+
 ## Deployed 2026-12-24
 
 - My games is split into "My turn" (games waiting on you) and "Their turn" (everything else, including finished hands, finished matches and invites).

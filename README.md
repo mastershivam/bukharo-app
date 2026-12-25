@@ -1,2 +1,206 @@
-# bukharo-app
-Repo to track Bukharo App development
+# Bukharo
+
+Bukharo is a card game for 2 to 6 players, played in the browser. Each player can join from their phone's Home Screen. Games are shared by invite link or a code, and players get a push notification when it is their turn.
+
+This README covers three things: how the system fits together, how the code is organised, and the game rules as the code enforces them. Keep it up to date: any change to the architecture, the code layout or the rules must be reflected here in the same change.
+
+---
+
+## 1. System architecture
+
+```
+ Browser / Home Screen app                      Cloudflare
+ ┌──────────────────────────┐        ┌──────────────────────────────────────┐
+ │ public/index.html        │  HTTPS │ Worker (src/server.js)               │
+ │ public/app.js            │ /api/* │  - checks APP_PASSWORD (if set)      │
+ │  polls every 4 s         │───────▶│  - routes /api/games/... to a Game   │
+ │ public/style.css         │        │  - /api/dashboard, /api/push/key     │
+ │ public/sw.js (push)      │        │                                      │
+ │ public/dashboard.html    │        │  Durable Object "Game" (one per code)│
+ └──────────────────────────┘        │   storage: "game" (state + names +   │
+            ▲                        │   push subscriptions), "log:########" │
+            │ push (no payload)      │   entries, "logSeq"                  │
+            │                        │   runs rules.js; sends Web Push      │
+ Push services (Apple, Google,       │                                      │
+ Mozilla, Windows) ◀─────────────────│  Durable Object "Index" (one total)  │
+                                     │   "code:<code>" keys, for dashboard  │
+                                     └──────────────────────────────────────┘
+```
+
+**Components**
+
+- **Worker (`src/server.js`).** The only entry point. Static files come from `public/` through the `[assets]` binding in `wrangler.toml`. Requests under `/api/` are handled in code. When `APP_PASSWORD` is set, every `/api/` request must send it in the `x-password` header; the check uses a constant-time compare.
+- **Game Durable Object (`Game` class).** One object per game code (`idFromName(code)`). It is the single writer for its game: it loads the state, applies one move through `rules.js`, saves the new state and a log entry in one write, and sends push notifications. All game state lives in its storage.
+- **Index Durable Object (`Index` class).** A single object named `all`. Each new game adds a `code:<code>` key so the dashboard can list games. Games created before the index existed are not listed.
+- **Client (`public/`).** Plain JavaScript with no build step. It stores the player's name, games, alert setting, card order and staged groups in `localStorage`, and renders the table from the server's view of the game. It polls the game every 4 seconds while the page is visible. Server text is only set with `textContent`.
+- **Service worker (`public/sw.js`).** Shows a generic "Your game has an update" notification for each push. Pushes carry no payload, so no game data leaves the server through push. Tapping the notification focuses or opens the app.
+- **Push.** Web Push with VAPID keys, stored as Worker secrets. A push is skipped when the recipient was seen in the last 10 seconds, because the open app shows the change itself. Only push services on a fixed host list are accepted as subscription endpoints.
+- **Dashboard (`public/dashboard.html`).** Reads `/api/dashboard`, which needs `APP_PASSWORD` to be set. It shows totals and a table of every indexed game, with a per-game view.
+
+**Request flow for a move**
+
+1. The client sends `POST /api/games/<code>/move` with its name and the move.
+2. The Worker checks the password (if set), checks the code format, and forwards the request to that game's Durable Object.
+3. The Game object looks up the seat for the name, then calls `applyMove(state, seat, move)`.
+4. If the move is refused, a `ok: false` entry is logged and the client gets a 400 with the reason. If it is accepted, the new state and an `ok: true` entry are saved in one write.
+5. Other players are pushed if the hand or phase changed. Only the next player is pushed if just the turn changed.
+6. The response is the view for the caller's seat (`viewFor`), which never includes other players' hands, the stock or the extra pile.
+
+**Storage keys in each game object**
+
+| Key | Contents |
+| --- | --- |
+| `game` | `{ code, names, state, subs }`. `names` has one entry per seat (null if not yet joined). `subs` holds each seat's push endpoint. |
+| `logSeq` | Counter for log entries. |
+| `log:00000001`, ... | Log entries (create, join, subscribe, every move, rejected move, push result). Read through `/log` and `/metrics`. |
+
+## 2. Code architecture
+
+```
+bukharo/
+├── src/
+│   ├── rules.js     Game rules. Pure functions, no I/O, never mutates its input.
+│   ├── log.js       Pure helpers: per-game metrics and dashboard totals from the log.
+│   └── server.js    Worker routing, the Game and Index Durable Objects, push sending.
+├── public/
+│   ├── index.html   Single page: home, join, game, password gate, install help.
+│   ├── app.js       Client: API calls, rendering, drag and drop, animations, polling.
+│   ├── style.css    Styles, including the 3D table.
+│   ├── dashboard.html  Password-protected metrics page.
+│   ├── sw.js        Service worker: push and notification click.
+│   ├── manifest.webmanifest, icon.png  Home Screen install.
+├── test/
+│   ├── rules.test.js  Rule tests (node:test).
+│   └── log.test.js    Metrics tests.
+├── scripts/
+│   ├── vapid.js       Prints a new VAPID key pair to stdout. Writes nothing to disk.
+│   └── setup-push.js  Stores VAPID keys and VAPID_SUBJECT as Worker secrets. Running it again breaks existing alerts.
+├── wrangler.toml    Worker name, entry point, assets, Durable Object bindings and migrations (v1 Game, v2 Index).
+├── package.json     `npm test` runs node --test. `npm run dev` and `npm run deploy` run wrangler.
+└── CHANGELOG.md     One line per change; moved under the deploy date when deployed.
+```
+
+**Modules**
+
+- `src/rules.js` exports `newMatch`, `applyMove`, `viewFor` and `validMeld`. The Game object and the tests call these. The client has its own copy of `validMeld` for showing whether a selection is legal; the server copy is the one that counts.
+- `src/log.js` exports `logKey`, `summarize` and `overview`. It only reads state and log entries.
+- `src/server.js` holds the `Game` and `Index` classes and the default `fetch` handler. Operations on a game are: `create`, `join`, `get`, `move`, `subscribe`, `log`, `metrics`, and `stats` (dashboard only, reached through the Worker after the password check).
+
+**Public API (all under `/api`)**
+
+| Method and path | Purpose |
+| --- | --- |
+| `POST /api/games` | Create a game. Body: `{ name, players }`, players 2 to 6. Returns `{ code }`. |
+| `GET /api/games/<code>?name=` | Current view for that player. Also records that the player is active. |
+| `POST /api/games/<code>/join` | Join with `{ name }`. Rejoining with the same name returns the same seat. The last join starts the match. |
+| `POST /api/games/<code>/move` | Make a move: `{ name, move }`. |
+| `POST /api/games/<code>/subscribe` | Store a push subscription: `{ name, subscription }`. |
+| `GET /api/games/<code>/log?name=` | Game log. Players only. |
+| `GET /api/games/<code>/metrics?name=` | Per-game metrics. Players only. |
+| `GET /api/push/key` | The VAPID public key, or null when push is not configured. |
+| `GET /api/dashboard` | Totals and every indexed game. Needs `APP_PASSWORD` to be set. |
+
+Limits: names are 1 to 20 characters after trimming, and names are matched case-insensitively. Codes are 8 characters of lowercase letters and digits. A game's seats are fixed when it is created.
+
+**Secrets and configuration**
+
+- `APP_PASSWORD`: shared password for everything under `/api`, and required for the dashboard.
+- `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_JWK`, `VAPID_SUBJECT`: turn alerts. Without them, pushes are skipped and the app still works.
+
+**Tests and deploy**
+
+- `npm test` runs `test/rules.test.js` (rules, dealing, scoring, illegal moves, 3 to 6 players) and `test/log.test.js`.
+- Deploy with `npx wrangler deploy`. Local development uses `npx wrangler dev`.
+
+## 3. Game rules
+
+These are the rules as `src/rules.js` enforces them. Where a rule is only enforced by the client, that is noted.
+
+### Setup
+
+- **Players:** 2 to 6, each playing for themselves.
+- **Decks:** 2 players use 2 decks (104 cards); 3 or 4 players use 3 decks (156); 5 or 6 players use 4 decks (208). Every card has a unique id.
+- **Deal:** each player gets 13 cards. A further 13 cards form the **extra pile** (the "Bukharo"), face down. The rest is the **stock**. One card from the stock is turned face up to start the **discard pile**.
+- **Starter:** the first hand's starter is random. The starter rotates one seat each hand. Turns go round in seat order.
+- **Match:** 5 hands. Each hand is dealt fresh.
+
+### Turn
+
+On your turn, in order:
+
+1. **Draw** one card from the stock, **or take the whole discard pile**. You can't do both.
+2. Optionally **meld** (lay down runs or sets), **add** cards to your own melds, or **declare** (below).
+3. **Discard** one card to end the turn.
+
+Before you draw, you may only meld, and only after someone has declared. Meld and add are only allowed on your own turn.
+
+**Taking a one-card pile:** you can't throw that same card straight back on that turn, because that would waste your go.
+
+**Keep one card:** on a turn before anyone has declared, you can't discard your last card; you must declare instead. Melds and adds must leave at least one card in hand.
+
+### Melds
+
+A meld is at least 3 and at most 13 cards.
+
+- **Set:** cards of the same rank. Suits may repeat.
+- **Run:** consecutive ranks of one suit. The ace works low (A-2-3) or high (Q-K-A), but not both ends at once (K-A-2 is not a run).
+
+### First melds
+
+A player's first cards on the table must include **at least two runs**. This applies to the first meld action, and to declaring. Sets do not count towards the two.
+
+### Declaring (going down)
+
+Declaring is the first time a hand opens up. On your turn, after you have drawn or taken the pile:
+
+- You lay down every card in hand except one, as valid melds (with the two-run rule), and discard the last card.
+- You score **+100** straight away.
+- You pick up the extra pile as your new hand (13 cards), and your turn continues. You must meld from those cards and then end the turn, either by discarding or by **passing**. Passing is allowed only in that declaring turn, because the declaring discard already ended the lay-down.
+- **Only one declaration per hand.** After it, every player may meld and add on their own turns, before or after drawing.
+
+### Finishing
+
+- A player who empties their hand by discarding its last card **finishes**, and scores **+100**. This applies to the declarer (who must meld all 13 extra cards first) and to any other player after a declaration.
+- Finishing ends the hand straight away.
+- You can't discard your last card before someone has declared; declare instead.
+
+### Ending a hand
+
+A hand ends in one of two ways:
+
+- **Someone finishes** (above).
+- **The stock runs out:** when a turn ends with the stock empty, the hand ends with no finish bonus.
+
+### Scoring a hand
+
+Each player's score for the hand is the sum of these lines:
+
+| Line | Points |
+| --- | --- |
+| Cards on the table | Value of every card in your melds. Ace, J, Q, K count 10; 2 to 10 count their number. |
+| Cards in hand | Minus the value of every card left in your hand. |
+| Meld bonus | Each meld of 13 cards adds 200 (not 300 on top of its card values). Each meld of 7 to 12 cards adds 100. |
+| Finishing | +100 for declaring and +100 for finishing, when they apply. |
+
+The player with the highest score wins the hand and gets one hand won. **If two or more players share the top score, nobody wins the hand.**
+
+### Match
+
+- The match is 5 hands. Its winner is the player with the most hands won. A tie for the most hands won means nobody wins the match.
+- When a hand ends, both players see the scores and the table summary. Any player can then start the next hand (`next`). After the fifth hand, `next` starts a new match with a new random starter.
+
+### What each player sees
+
+- You see your own hand, the discard pile, all melds on the table, the number of cards each player holds, the stock count, and whether the extra pile is still there.
+- You don't see other players' hands, the stock or the extra pile.
+- Each player's own card order is set by drag and drop (client only). Hands are never sorted automatically.
+- Declaring and finishing cards are shown face down (`downCard`) until the turn or the hand moves on.
+
+### Refused moves
+
+Any rule above that is broken is refused with a message, and the refusal is logged. The state does not change.
+
+## Keeping this file current
+
+- Any change to a rule in `src/rules.js` changes section 3. Any new file, module, endpoint, storage key or secret changes section 1 or 2.
+- Add a line to `CHANGELOG.md` under "Not deployed yet" for every change, as the changelog asks.
