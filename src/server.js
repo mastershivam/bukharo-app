@@ -3,6 +3,7 @@ import { newMatch, applyMove, viewFor } from './rules.js';
 import { summarize, logKey, overview } from './log.js';
 import { isOpen, markAway, markSeen } from './presence.js';
 import { cleanChat, appendChat } from './chat.js';
+import { encryptPayload } from './push.js';
 
 const ALPHABET = 'abcdefghijklmnopqrstuvwxyz0123456789';
 const PUSH_HOSTS = ['push.apple.com', 'fcm.googleapis.com', 'push.services.mozilla.com', 'notify.windows.com'];
@@ -71,9 +72,14 @@ function checkEndpoint(endpoint) {
   return url;
 }
 
-// Payload-less Web Push signed with a VAPID ES256 JWT. Returns null when push is not configured.
-async function pushTo(env, endpoint) {
+// Whether a state still has a turn to take (the client's rowIsMyTurn uses the same rule).
+const isActive = (s) => s.phase !== 'handOver' && s.phase !== 'matchOver';
+
+// Web Push signed with a VAPID ES256 JWT. Without a body the push carries no payload. With one,
+// it is encrypted for the device, which needs the subscription keys (older subscriptions have none).
+async function pushTo(env, sub, body) {
   if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_JWK) return null;
+  const endpoint = sub.endpoint;
   const url = checkEndpoint(endpoint);
   const key = await crypto.subtle.importKey(
     'jwk',
@@ -92,10 +98,12 @@ async function pushTo(env, endpoint) {
   );
   const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, new TextEncoder().encode(`${head}.${claims}`));
   const jwt = `${head}.${claims}.${b64url(sig)}`;
-  return fetch(endpoint, {
-    method: 'POST',
-    headers: { TTL: '86400', Authorization: `vapid t=${jwt}, k=${env.VAPID_PUBLIC_KEY}` },
-  });
+  const headers = { TTL: '86400', Authorization: `vapid t=${jwt}, k=${env.VAPID_PUBLIC_KEY}` };
+  if (body && sub.p256dh && sub.auth) {
+    headers['Content-Encoding'] = 'aes128gcm';
+    return fetch(endpoint, { method: 'POST', headers, body: await encryptPayload(body, sub.p256dh, sub.auth) });
+  }
+  return fetch(endpoint, { method: 'POST', headers });
 }
 
 // One Durable Object per game code; all state lives in its storage under 'game'.
@@ -205,7 +213,7 @@ export class Game extends DurableObject {
     );
     const s = next;
     if (s.phase !== prev.phase || s.handNo !== prev.handNo) await this.notifyOthers(game, seat);
-    else if (s.turn !== prev.turn) await this.notify(game, s.turn);
+    else if (s.turn !== prev.turn) await this.notify(game, s.turn, isActive(s));
     return payload(game, seat);
   }
 
@@ -214,7 +222,9 @@ export class Game extends DurableObject {
     const seat = seatOf(game.names, name);
     if (seat < 0) throw new HttpError(403, 'Not a player in this game');
     checkEndpoint(subscription?.endpoint);
-    game.subs[seat] = { endpoint: subscription.endpoint };
+    const keys = subscription.keys ?? {};
+    const hasKeys = typeof keys.p256dh === 'string' && typeof keys.auth === 'string';
+    game.subs[seat] = { endpoint: subscription.endpoint, ...(hasKeys ? { p256dh: keys.p256dh, auth: keys.auth } : {}) };
     await this.record({ type: 'subscribe', seat, name: game.names[seat], ok: true }, game);
     return { ok: true };
   }
@@ -278,11 +288,13 @@ export class Game extends DurableObject {
 
   // One at a time: notify() may rewrite the saved game.
   async notifyOthers(game, seat) {
-    for (let p = 0; p < game.names.length; p++) if (p !== seat) await this.notify(game, p);
+    const s = game.state;
+    for (let p = 0; p < game.names.length; p++) if (p !== seat) await this.notify(game, p, Boolean(s) && p === s.turn && isActive(s));
   }
 
   // Push failures never fail the move; subscriptions the service reports gone are dropped.
-  async notify(game, seat) {
+  // turn: this push tells the player it is now their turn, so the device sets its badge.
+  async notify(game, seat, turn = false) {
     const sub = game.subs[seat];
     if (!sub) return;
     // The subscribed device has the app open and shows the change itself.
@@ -291,7 +303,7 @@ export class Game extends DurableObject {
       return;
     }
     try {
-      const res = await pushTo(this.env, sub.endpoint);
+      const res = await pushTo(this.env, sub, turn ? JSON.stringify({ turn: true }) : null);
       if (res) await this.record({ type: 'push', seat, name: game.names[seat], ok: res.ok, status: res.status });
       if (res && (res.status === 404 || res.status === 410)) {
         // Re-read: moves may have been saved while the push was in flight.

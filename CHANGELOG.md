@@ -4,6 +4,7 @@ Add a line under "Not deployed yet" with every change. After a deploy, move thos
 
 ## Not deployed yet
 
+- The Home Screen app icon shows a badge with the number of games waiting on you. Turn pushes carry an encrypted `{"turn":true}`, so the badge also appears when the app is closed (it shows 1 until the app next looks at the games). Devices subscribed before this change get the badge after the app next loads.
 
 ## Deployed 2026-12-26
 

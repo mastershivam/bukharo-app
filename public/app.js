@@ -443,11 +443,22 @@ function gameRow({ code, p, err }) {
   );
 }
 
+// Badge: the number of games where it is this player's turn. Each game's last known state is kept.
+const myTurnBy = new Map();
+function setMyTurn(code, mine) {
+  myTurnBy.set(code, mine);
+  const n = [...myTurnBy.values()].filter(Boolean).length;
+  if (!('setAppBadge' in navigator)) return;
+  (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {});
+}
+
 async function renderHome() {
   renderNotifyStatus();
   $('nogames').hidden = S.games.length > 0;
   if (!S.games.length) {
     S.homeJson = '';
+    myTurnBy.clear();
+    setMyTurn('', false); // clears the badge
     $('myturn').replaceChildren();
     $('theirturn').replaceChildren();
     $('h-myturn').hidden = true;
@@ -463,6 +474,8 @@ async function renderHome() {
       }
     }),
   );
+  myTurnBy.clear();
+  for (const r of rows) setMyTurn(r.code, Boolean(r.p) && rowIsMyTurn(r.p));
   const json = JSON.stringify(rows);
   if (json === S.homeJson) return;
   S.homeJson = json;
@@ -514,6 +527,7 @@ async function refreshGame() {
   try {
     const { chat, ...p } = await api('GET', gameUrl(code));
     if (code !== S.code) return;
+    setMyTurn(code, rowIsMyTurn(p));
     setChat(chat);
     if (JSON.stringify(p) !== S.json) setPayload(p);
   } catch (e) {

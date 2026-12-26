@@ -1,7 +1,17 @@
-// Bukharo service worker: shows payload-less pushes as a generic notification.
+// Bukharo service worker: shows pushes as a generic notification. A push with {turn: true} also
+// sets the Home Screen badge; the app sets the exact count the next time it looks at the games.
 self.addEventListener('push', (event) => {
+  let turn = false;
+  try {
+    turn = event.data?.json().turn === true;
+  } catch {
+    turn = false;
+  }
   event.waitUntil(
-    self.registration.showNotification('Bukharo', { body: 'Your game has an update', icon: '/icon.png' }),
+    (async () => {
+      await self.registration.showNotification('Bukharo', { body: 'Your game has an update', icon: '/icon.png' });
+      if (turn && 'setAppBadge' in navigator) await navigator.setAppBadge(1).catch(() => {});
+    })(),
   );
 });
 
