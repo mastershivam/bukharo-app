@@ -4,6 +4,8 @@ Add a line under "Not deployed yet" with every change. After a deploy, move thos
 
 ## Not deployed yet
 
+- Table chat: players can message each other on the table screen (up to 200 characters, newest 50 kept, every message in the log). A Chat button shows a flashing unread bubble. No push for chat.
+
 
 ## Deployed 2026-12-26
 
