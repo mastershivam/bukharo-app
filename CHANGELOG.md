@@ -4,6 +4,8 @@ Add a line under "Not deployed yet" with every change. After a deploy, move thos
 
 ## Not deployed yet
 
+- Home screen is split into "Start a game" (name, players, Invite; no code needed) and "Join a game" (paste the invite link). Tapping Join with an empty field now says what to do instead of "That does not look like a game code".
+
 ## Deployed 2026-12-24
 
 - Three identical cards (same rank and suit) count as one of the two pure sequences needed for a first meld.

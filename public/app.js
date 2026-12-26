@@ -358,6 +358,7 @@ async function joinByCode() {
   const raw = $('joincode').value.trim();
   const m = raw.match(/join=([a-z0-9]+)/i);
   const code = (m ? m[1] : raw).toLowerCase();
+  if (!raw) throw new Error('Paste the invite link first, or start a game above');
   if (!/^[a-z0-9]{8}$/.test(code)) throw new Error('That does not look like a game code');
   const name = readName('name');
   await api('POST', `/api/games/${code}/join`, { name });

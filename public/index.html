@@ -37,6 +37,8 @@
     <label>Your name
       <input id="name" maxlength="20" autocomplete="nickname">
     </label>
+    <h2>Start a game</h2>
+    <p class="muted">Type your name, pick the number of players, then tap Invite. Send the link to the others. No code needed.</p>
     <div class="row">
       <select id="players" aria-label="Number of players">
         <option value="2">2 players</option>
@@ -47,16 +49,19 @@
       </select>
       <button id="invite" class="primary">Invite</button>
     </div>
+
+    <h2>Join a game</h2>
+    <p class="muted">Someone sent you a link? Paste it here and tap Join.</p>
     <div class="row">
-      <input id="joincode" placeholder="Game code or invite link" autocapitalize="off" autocorrect="off" spellcheck="false">
-      <button id="joinbtn">Join with code</button>
+      <input id="joincode" placeholder="Paste the invite link" aria-label="Invite link or game code" autocapitalize="off" autocorrect="off" spellcheck="false">
+      <button id="joinbtn">Join</button>
     </div>
 
     <h2 id="h-myturn" hidden>My turn</h2>
     <ul id="myturn" class="games"></ul>
     <h2 id="h-theirturn" hidden>Their turn</h2>
     <ul id="theirturn" class="games"></ul>
-    <p id="nogames" class="muted">No games yet. Tap Invite to start one.</p>
+    <p id="nogames" class="muted">No games yet. Start one above.</p>
   </section>
 
   <section id="join" hidden>
@@ -77,7 +82,7 @@
       <li>Open this page in <strong>Safari</strong>.</li>
       <li>Tap <strong>Share</strong> (the square with an arrow). You may need to tap <strong>•••</strong> first.</li>
       <li>Scroll down, tap <strong>Add to Home Screen</strong>, then <strong>Add</strong>.</li>
-      <li>Open Bukharo from the new icon. If you have an invite link, paste it into <strong>Join with code</strong>.</li>
+      <li>Open Bukharo from the new icon. If you have an invite link, paste it into <strong>Join a game</strong>.</li>
       <li>Tap <strong>Turn on</strong> when it asks about notifications.</li>
     </ol>
   </details>
