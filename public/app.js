@@ -735,6 +735,7 @@ function renderGame() {
   $('table').hidden = !v;
   $('chat-btn').hidden = !v; // chat lives on the table screen only
   if (!v) $('chat').hidden = true;
+  renderBadge();
   if (!v) {
     const missing = p.players.filter((n) => !n).length;
     $('w-text').textContent = `Waiting for ${missing} more to join. Here: ${p.players.filter(Boolean).join(', ')}.`;
@@ -1066,20 +1067,13 @@ const chatRead = () => Number(localStorage.getItem(chatReadKey()) ?? 0);
 function setChat(list) {
   const json = JSON.stringify(list);
   if (json === S.chatJson) return;
-  // First view of this game's chat: its history is not unread.
-  if (localStorage.getItem(chatReadKey()) == null) localStorage.setItem(chatReadKey(), String(list.at(-1)?.id ?? 0));
   S.chat = list;
   S.chatJson = json;
   renderChat();
 }
 
 function renderChat() {
-  const open = !$('chat').hidden;
-  if (open) localStorage.setItem(chatReadKey(), String(S.chat.at(-1)?.id ?? 0));
-  const me = seatOf(S.payload);
-  const unread = S.chat.filter((m) => m.id > chatRead() && m.seat !== me).length;
-  $('chat-badge').hidden = open || unread === 0;
-  $('chat-badge').textContent = unread;
+  if (!$('chat').hidden) localStorage.setItem(chatReadKey(), String(S.chat.at(-1)?.id ?? 0));
   const log = $('chat-log');
   log.replaceChildren(
     ...S.chat.map((m) => {
@@ -1091,6 +1085,16 @@ function renderChat() {
     }),
   );
   log.scrollTop = log.scrollHeight;
+  renderBadge();
+}
+
+// The bubble counts unread messages even when the table was painted before the chat arrived.
+function renderBadge() {
+  const me = seatOf(S.payload);
+  const unread = S.chat.filter((m) => m.id > chatRead() && m.seat !== me).length;
+  const open = !$('chat').hidden;
+  $('chat-badge').hidden = open || unread === 0;
+  $('chat-badge').textContent = unread;
 }
 
 function toggleChat() {
