@@ -67,6 +67,15 @@ button:not(.card):not(.meld):not(:disabled):active {
 }
 
 input { background: #fff; color: #111; width: 100%; min-width: 0; }
+
+/* table chat */
+.bubble { display: inline-block; min-width: 20px; height: 20px; line-height: 20px; padding: 0 6px; margin-left: 6px; border-radius: 10px; background: #e0524a; color: #fff; font-size: 0.75rem; text-align: center; animation: flash 1s ease-in-out infinite; }
+.bubble[hidden] { display: none; }
+@keyframes flash { 50% { opacity: 0.3; } }
+#chat { background: rgba(0, 0, 0, 0.3); border-radius: 14px; padding: 10px 12px; margin: 10px 0; }
+.chat-log { list-style: none; margin: 0 0 8px; padding: 0; max-height: 40vh; overflow-y: auto; font-size: 0.95rem; }
+.chat-log li { padding: 3px 0; overflow-wrap: anywhere; }
+#chat-form input { flex: 1; }
 select { font: inherit; border: 0; border-radius: 12px; min-height: 48px; padding: 0 12px; background: #fff; color: #111; }
 
 label { display: block; margin: 10px 0; }

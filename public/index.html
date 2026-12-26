@@ -91,7 +91,16 @@
     <header class="top">
       <button id="back" class="small">‹ Games</button>
       <span id="g-title" class="muted"></span>
+      <button id="chat-btn" class="small" hidden>Chat<span id="chat-badge" class="bubble" hidden></span></button>
     </header>
+
+    <section id="chat" hidden>
+      <ol id="chat-log" class="chat-log"></ol>
+      <form id="chat-form" class="row">
+        <input id="chat-text" maxlength="200" placeholder="Message the table" aria-label="Chat message" autocomplete="off">
+        <button class="primary">Send</button>
+      </form>
+    </section>
 
     <div id="g-wait" hidden>
       <p id="w-text"></p>

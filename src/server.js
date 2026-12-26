@@ -1,6 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { newMatch, applyMove, viewFor } from './rules.js';
 import { summarize, logKey, overview } from './log.js';
+import { cleanChat, appendChat } from './chat.js';
 
 const ALPHABET = 'abcdefghijklmnopqrstuvwxyz0123456789';
 const PUSH_HOSTS = ['push.apple.com', 'fcm.googleapis.com', 'push.services.mozilla.com', 'notify.windows.com'];
@@ -11,6 +12,7 @@ const ROUTES = new Map([
   ['join', 'POST'],
   ['move', 'POST'],
   ['subscribe', 'POST'],
+  ['chat', 'POST'],
   ['log', 'GET'],
   ['metrics', 'GET'],
 ]);
@@ -111,6 +113,7 @@ export class Game extends DurableObject {
         get: this.get,
         move: this.move,
         subscribe: this.subscribe,
+        chat: this.chat,
         log: this.log,
         metrics: this.metrics,
         stats: this.stats,
@@ -163,7 +166,7 @@ export class Game extends DurableObject {
     const seat = seatOf(game.names, name);
     if (seat < 0) throw new HttpError(403, 'Not a player in this game');
     this.seenAt.set(seat, Date.now());
-    return payload(game, seat);
+    return { ...payload(game, seat), chat: (await this.ctx.storage.get('chat')) ?? [] };
   }
 
   async move({ name, move }) {
@@ -214,6 +217,25 @@ export class Game extends DurableObject {
     game.subs[seat] = { endpoint: subscription.endpoint };
     await this.record({ type: 'subscribe', seat, name: game.names[seat], ok: true }, game);
     return { ok: true };
+  }
+
+  // Table chat: the stored list keeps the newest 50; the log keeps every message.
+  async chat({ name, text }) {
+    const game = await this.need();
+    const seat = seatOf(game.names, name);
+    if (seat < 0) throw new HttpError(403, 'Not a player in this game');
+    let clean;
+    try {
+      clean = cleanChat(text);
+    } catch (e) {
+      throw new HttpError(400, e.message);
+    }
+    const seq = ((await this.ctx.storage.get('logSeq')) ?? 0) + 1;
+    const at = Date.now();
+    const msg = { id: seq, seat, name: game.names[seat], text: clean, at };
+    const chat = appendChat((await this.ctx.storage.get('chat')) ?? [], msg);
+    await this.ctx.storage.put({ chat, logSeq: seq, [logKey(seq)]: { seq, at, type: 'chat', seat, name: msg.name, ok: true, text: clean } });
+    return { ok: true, id: seq };
   }
 
   // Appends one entry to the game log. Pass the game to save it in the same write.

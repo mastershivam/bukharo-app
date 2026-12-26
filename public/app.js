@@ -32,6 +32,8 @@ const S = {
   drag: null, // the press, once it has moved 8px
   dragEndAt: 0, // so the click that ends a drag does not toggle the card
   focusId: null, // hand card to refocus after a keyboard reorder
+  chat: [], // table chat for S.code, newest last
+  chatJson: '', // JSON of S.chat, to skip redundant re-renders
 };
 
 const painted = {}; // container id -> keys last painted, so only new items animate
@@ -461,6 +463,9 @@ function openGame(code) {
   $('table').hidden = true;
   $('summary').hidden = true;
   $('g-wait').hidden = true;
+  S.chat = [];
+  S.chatJson = '';
+  $('chat').hidden = true;
   refreshGame();
 }
 
@@ -481,8 +486,10 @@ async function refreshGame() {
   const code = S.code;
   if (!code) return;
   try {
-    const p = await api('GET', `/api/games/${code}?name=${enc(S.name)}`);
-    if (code === S.code && JSON.stringify(p) !== S.json) setPayload(p);
+    const { chat, ...p } = await api('GET', `/api/games/${code}?name=${enc(S.name)}`);
+    if (code !== S.code) return;
+    setChat(chat);
+    if (JSON.stringify(p) !== S.json) setPayload(p);
   } catch (e) {
     if (code === S.code) setStatus(e.message);
   }
@@ -726,6 +733,8 @@ function renderGame() {
   const v = p.view;
   $('g-wait').hidden = Boolean(v);
   $('table').hidden = !v;
+  $('chat-btn').hidden = !v; // chat lives on the table screen only
+  if (!v) $('chat').hidden = true;
   if (!v) {
     const missing = p.players.filter((n) => !n).length;
     $('w-text').textContent = `Waiting for ${missing} more to join. Here: ${p.players.filter(Boolean).join(', ')}.`;
@@ -1048,6 +1057,64 @@ function cancelFlights() {
   }
 }
 
+// ---------- table chat ----------
+
+// Unread = messages from others after the last one this player opened the chat on.
+const chatReadKey = () => `bukharo.chatRead.${S.code}`;
+const chatRead = () => Number(localStorage.getItem(chatReadKey()) ?? 0);
+
+function setChat(list) {
+  const json = JSON.stringify(list);
+  if (json === S.chatJson) return;
+  // First view of this game's chat: its history is not unread.
+  if (localStorage.getItem(chatReadKey()) == null) localStorage.setItem(chatReadKey(), String(list.at(-1)?.id ?? 0));
+  S.chat = list;
+  S.chatJson = json;
+  renderChat();
+}
+
+function renderChat() {
+  const open = !$('chat').hidden;
+  if (open) localStorage.setItem(chatReadKey(), String(S.chat.at(-1)?.id ?? 0));
+  const me = seatOf(S.payload);
+  const unread = S.chat.filter((m) => m.id > chatRead() && m.seat !== me).length;
+  $('chat-badge').hidden = open || unread === 0;
+  $('chat-badge').textContent = unread;
+  const log = $('chat-log');
+  log.replaceChildren(
+    ...S.chat.map((m) => {
+      const li = document.createElement('li');
+      const who = document.createElement('b');
+      who.textContent = m.name;
+      li.append(who, `: ${m.text}`);
+      return li;
+    }),
+  );
+  log.scrollTop = log.scrollHeight;
+}
+
+function toggleChat() {
+  $('chat').hidden = !$('chat').hidden;
+  renderChat();
+  if (!$('chat').hidden) $('chat-text').focus();
+}
+
+async function sendChat(e) {
+  e.preventDefault();
+  const input = $('chat-text');
+  const text = input.value.trim();
+  if (!text) return;
+  const code = S.code;
+  try {
+    await api('POST', `/api/games/${code}/chat`, { name: S.name, text });
+    if (code !== S.code) return;
+    input.value = '';
+    await refreshGame();
+  } catch (err) {
+    setStatus(err.message);
+  }
+}
+
 // ---------- routing and polling ----------
 
 function route() {
@@ -1098,6 +1165,8 @@ function init() {
     send(S.payload.view.melds[seatOf(S.payload)].length ? { type: 'meld', cards: [...S.sel] } : { type: 'meld', melds: S.staged });
   $('discard').onclick = () => send({ type: 'discard', card: [...S.sel][0] });
   $('pass').onclick = () => send({ type: 'pass' });
+  $('chat-btn').onclick = toggleChat;
+  $('chat-form').onsubmit = sendChat;
   $('next').onclick = () => send({ type: 'next' });
   localStorage.removeItem('bukharo.sort'); // old auto-sort setting, no longer used
   const hand = $('hand');
