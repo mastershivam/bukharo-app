@@ -4,10 +4,9 @@ Add a line under "Not deployed yet" with every change. After a deploy, move thos
 
 ## Not deployed yet
 
-- The Home Screen app icon shows a badge with the number of games waiting on you. Turn pushes carry an encrypted `{"turn":true}`, so the badge also appears when the app is closed (it shows 1 until the app next looks at the games). Devices subscribed before this change get the badge after the app next loads.
-
 ## Deployed 2026-12-26
 
+- The Home Screen app icon shows a badge with the number of games waiting on you. Turn pushes carry an encrypted `{"turn":true}`, so the badge also appears when the app is closed (it shows 1 until the app next looks at the games). Devices subscribed before this change get the badge after the app next loads.
 - Pushes are skipped only for the device that is subscribed and has polled the game in the last 6 seconds, or has gone to the background. Other open copies of the app under the same name no longer stop the push. Each skipped push is logged as a `skip` entry.
 - Table chat: players can message each other on the table screen (up to 200 characters, newest 50 kept, every message in the log). A Chat button shows a flashing unread bubble. No push for chat.
 - Table chat: a player who opens a game with chat already waiting sees the unread bubble. Before, the first view counted old chat as read.
