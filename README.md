@@ -36,7 +36,7 @@ This README covers three things: how the system fits together, how the code is o
 - **Client (`public/`).** Plain JavaScript with no build step. It stores the player's name, games, alert setting, card order, staged groups and each game's chat read position in `localStorage`, and renders the table from the server's view of the game. It polls the game every 4 seconds while the page is visible. Server text is only set with `textContent`.
 - **Table chat.** On the table screen only, a Chat button opens a message list and a text box. Messages are up to 200 characters. A red bubble with the unread count flashes on the Chat button when another player has written since the chat was last opened. Chat never sends a push notification. The newest 50 messages come back with each poll; every message is also written to the game log.
 - **Service worker (`public/sw.js`).** Shows a generic "Your game has an update" notification for each push. Pushes carry no payload, so no game data leaves the server through push. Tapping the notification focuses or opens the app.
-- **Push.** Web Push with VAPID keys, stored as Worker secrets. A push is skipped when the recipient was seen in the last 10 seconds, because the open app shows the change itself. Only push services on a fixed host list are accepted as subscription endpoints.
+- **Push.** Web Push with VAPID keys, stored as Worker secrets. A push is skipped when the subscribed device has polled the game in the last 6 seconds, because the open app shows the change itself. The app tells the server as soon as it goes to the background, so its device stops counting as open at once. Each skip is logged as a `skip` entry with reason `open`. Presence is kept per push endpoint in memory, so another device under the same name does not suppress the push. Only push services on a fixed host list are accepted as subscription endpoints.
 - **Dashboard (`public/dashboard.html`).** Reads `/api/dashboard`, which needs `APP_PASSWORD` to be set. It shows totals and a table of every indexed game, with a per-game view.
 
 **Request flow for a move**
@@ -55,7 +55,7 @@ This README covers three things: how the system fits together, how the code is o
 | `game` | `{ code, names, state, subs }`. `names` has one entry per seat (null if not yet joined). `subs` holds each seat's push endpoint. |
 | `chat` | The newest 50 table chat messages: `{ id, seat, name, text, at }`. `id` is the log sequence number of the message. |
 | `logSeq` | Counter for log entries. |
-| `log:00000001`, ... | Log entries (create, join, subscribe, every move, rejected move, push result, chat). Read through `/log` and `/metrics`. Chat entries have type `chat` and the text, and are not counted as moves. |
+| `log:00000001`, ... | Log entries (create, join, subscribe, every move, rejected move, push result, skipped push, chat). Read through `/log` and `/metrics`. Chat entries have type `chat` and the text, and are not counted as moves. Skipped pushes have type `skip` and reason `open`. |
 
 ## 2. Code architecture
 
@@ -64,6 +64,7 @@ bukharo/
 ├── src/
 │   ├── rules.js     Game rules. Pure functions, no I/O, never mutates its input.
 │   ├── log.js       Pure helpers: per-game metrics and dashboard totals from the log.
+│   ├── presence.js  Pure helpers: whether a push endpoint has polled recently (open-app check).
 │   ├── chat.js      Pure helpers for table chat: 1 to 200 characters, keeps the newest 50.
 │   └── server.js    Worker routing, the Game and Index Durable Objects, push sending.
 ├── public/
@@ -76,6 +77,7 @@ bukharo/
 ├── test/
 │   ├── rules.test.js  Rule tests (node:test).
 │   ├── log.test.js    Metrics tests.
+│   ├── presence.test.js  Open-app presence tests.
 │   └── chat.test.js   Chat validation and history limit tests.
 ├── scripts/
 │   ├── vapid.js       Prints a new VAPID key pair to stdout. Writes nothing to disk.
@@ -89,6 +91,7 @@ bukharo/
 
 - `src/rules.js` exports `newMatch`, `applyMove`, `viewFor` and `validMeld`. The Game object and the tests call these. The client has its own copy of `validMeld` for showing whether a selection is legal; the server copy is the one that counts.
 - `src/log.js` exports `logKey`, `summarize` and `overview`. It only reads state and log entries.
+- `src/presence.js` exports `ACTIVE_MS` (6 seconds), `markSeen`, `markAway` and `isOpen`. Presence is keyed by push endpoint, so it is per device.
 - `src/chat.js` exports `cleanChat`, `appendChat`, `CHAT_MAX_CHARS` (200) and `CHAT_KEEP` (50).
 - `src/server.js` holds the `Game` and `Index` classes and the default `fetch` handler. Operations on a game are: `create`, `join`, `get`, `move`, `subscribe`, `log`, `metrics`, and `stats` (dashboard only, reached through the Worker after the password check).
 
@@ -97,10 +100,11 @@ bukharo/
 | Method and path | Purpose |
 | --- | --- |
 | `POST /api/games` | Create a game. Body: `{ name, players }`, players 2 to 6. Returns `{ code }`. |
-| `GET /api/games/<code>?name=` | Current view for that player, plus `chat` (the newest 50 messages). Also records that the player is active. |
+| `GET /api/games/<code>?name=&endpoint=` | Current view for that player, plus `chat` (the newest 50 messages). `endpoint` is the device's push endpoint, optional; if sent, it records that the device has the app open. |
 | `POST /api/games/<code>/join` | Join with `{ name }`. Rejoining with the same name returns the same seat. The last join starts the match. |
 | `POST /api/games/<code>/move` | Make a move: `{ name, move }`. |
 | `POST /api/games/<code>/subscribe` | Store a push subscription: `{ name, subscription }`. |
+| `POST /api/games/<code>/away` | Clears the open mark for a device when the app goes to the background: `{ name, endpoint }`. Players only. |
 | `POST /api/games/<code>/chat` | Post a table chat message: `{ name, text }`, 1 to 200 characters after trimming. Players only. |
 | `GET /api/games/<code>/log?name=` | Game log. Players only. |
 | `GET /api/games/<code>/metrics?name=` | Per-game metrics. Players only. |
@@ -117,7 +121,7 @@ Limits: names are 1 to 20 characters after trimming, and names are matched case-
 
 **Tests and deploy**
 
-- `npm test` runs `test/rules.test.js` (rules, dealing, scoring, illegal moves, 3 to 6 players) , `test/log.test.js` and `test/chat.test.js`.
+- `npm test` runs `test/rules.test.js` (rules, dealing, scoring, illegal moves, 3 to 6 players), `test/log.test.js`, `test/chat.test.js` and `test/presence.test.js`.
 - Deploy with `npx wrangler deploy`. Local development uses `npx wrangler dev`.
 
 ## 3. Game rules

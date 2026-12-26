@@ -24,6 +24,7 @@ const S = {
   staged: [], // staged groups (arrays of card ids); client-only until declaration
   joinCode: null,
   pushKey: null,
+  endpoint: null, // this device's push endpoint, when alerts are on
   homeJson: '',
   order: [], // full hand order (card ids), staged cards included
   handNo: null,
@@ -260,6 +261,29 @@ function b64ToBytes(s) {
 
 const alertsOn = () => localStorage.getItem('bukharo.alerts') === '1';
 
+// This device's push endpoint. The server uses it to tell whether this device has the app open.
+async function currentEndpoint() {
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    return (await reg.pushManager.getSubscription())?.endpoint ?? null;
+  } catch {
+    return null;
+  }
+}
+
+// Going to the background tells the server this device is no longer open, so its pushes resume at once.
+function leaveGame() {
+  if (!S.code || !S.endpoint) return;
+  fetch(`/api/games/${S.code}/away`, {
+    method: 'POST',
+    keepalive: true,
+    headers: { 'Content-Type': 'application/json', 'x-password': encodeURIComponent(localStorage.getItem('bukharo.password') || '') },
+    body: JSON.stringify({ name: S.name, endpoint: S.endpoint }),
+  }).catch(() => {});
+}
+
+const gameUrl = (code) => `/api/games/${code}?name=${enc(S.name)}${S.endpoint ? `&endpoint=${enc(S.endpoint)}` : ''}`;
+
 async function subscribeGames(codes) {
   if (!alertsOn() || !codes.length) return;
   const reg = await navigator.serviceWorker.ready;
@@ -285,6 +309,7 @@ async function enableAlerts() {
     await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(S.pushKey) });
   }
   localStorage.setItem('bukharo.alerts', '1');
+  S.endpoint = await currentEndpoint();
   renderNotify();
   await subscribeGames(S.games);
   setStatus('Turn alerts are on');
@@ -318,6 +343,7 @@ function renderNotifyStatus() {
 async function setupAlerts() {
   if (!('serviceWorker' in navigator)) return;
   navigator.serviceWorker.register('/sw.js').catch(() => {});
+  currentEndpoint().then((e) => (S.endpoint = e));
   try {
     S.pushKey = (await api('GET', '/api/push/key')).key || null;
   } catch {
@@ -431,7 +457,7 @@ async function renderHome() {
   const rows = await Promise.all(
     S.games.map(async (code) => {
       try {
-        return { code, p: await api('GET', `/api/games/${code}?name=${enc(S.name)}`) };
+        return { code, p: await api('GET', gameUrl(code)) };
       } catch (e) {
         return { code, err: e.message };
       }
@@ -486,7 +512,7 @@ async function refreshGame() {
   const code = S.code;
   if (!code) return;
   try {
-    const { chat, ...p } = await api('GET', `/api/games/${code}?name=${enc(S.name)}`);
+    const { chat, ...p } = await api('GET', gameUrl(code));
     if (code !== S.code) return;
     setChat(chat);
     if (JSON.stringify(p) !== S.json) setPayload(p);
@@ -1183,6 +1209,8 @@ function init() {
   window.addEventListener('hashchange', route);
   window.addEventListener('pagehide', cancelFlights);
   document.addEventListener('visibilitychange', () => document.hidden && cancelFlights());
+  document.addEventListener('visibilitychange', () => document.hidden && leaveGame());
+  window.addEventListener('pagehide', leaveGame);
   window.addEventListener('focus', tick);
   document.addEventListener('visibilitychange', tick);
   setInterval(tick, POLL_MS);

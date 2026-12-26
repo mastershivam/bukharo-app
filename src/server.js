@@ -1,17 +1,17 @@
 import { DurableObject } from 'cloudflare:workers';
 import { newMatch, applyMove, viewFor } from './rules.js';
 import { summarize, logKey, overview } from './log.js';
+import { isOpen, markAway, markSeen } from './presence.js';
 import { cleanChat, appendChat } from './chat.js';
 
 const ALPHABET = 'abcdefghijklmnopqrstuvwxyz0123456789';
 const PUSH_HOSTS = ['push.apple.com', 'fcm.googleapis.com', 'push.services.mozilla.com', 'notify.windows.com'];
-// The app polls every 4 s while it is visible, so a player seen within this window has it open.
-const ACTIVE_MS = 10_000;
 const ROUTES = new Map([
   ['get', 'GET'],
   ['join', 'POST'],
   ['move', 'POST'],
   ['subscribe', 'POST'],
+  ['away', 'POST'],
   ['chat', 'POST'],
   ['log', 'GET'],
   ['metrics', 'GET'],
@@ -100,7 +100,7 @@ async function pushTo(env, endpoint) {
 
 // One Durable Object per game code; all state lives in its storage under 'game'.
 export class Game extends DurableObject {
-  // seat -> time of the player's last poll or move. Memory only: a restart just means a push is sent.
+  // push endpoint -> time of that device's last poll. Memory only: a restart just means a push is sent.
   seenAt = new Map();
 
   async fetch(request) {
@@ -113,6 +113,7 @@ export class Game extends DurableObject {
         get: this.get,
         move: this.move,
         subscribe: this.subscribe,
+        away: this.away,
         chat: this.chat,
         log: this.log,
         metrics: this.metrics,
@@ -161,11 +162,11 @@ export class Game extends DurableObject {
     return payload(game, free);
   }
 
-  async get({ name }) {
+  async get({ name, endpoint }) {
     const game = await this.need();
     const seat = seatOf(game.names, name);
     if (seat < 0) throw new HttpError(403, 'Not a player in this game');
-    this.seenAt.set(seat, Date.now());
+    markSeen(this.seenAt, endpoint, Date.now());
     return { ...payload(game, seat), chat: (await this.ctx.storage.get('chat')) ?? [] };
   }
 
@@ -173,7 +174,6 @@ export class Game extends DurableObject {
     const game = await this.need();
     const seat = seatOf(game.names, name);
     if (seat < 0) throw new HttpError(403, 'Not a player in this game');
-    this.seenAt.set(seat, Date.now());
     if (!game.state) throw new HttpError(400, 'Waiting for the other player to join');
     const prev = game.state;
     let next;
@@ -216,6 +216,14 @@ export class Game extends DurableObject {
     checkEndpoint(subscription?.endpoint);
     game.subs[seat] = { endpoint: subscription.endpoint };
     await this.record({ type: 'subscribe', seat, name: game.names[seat], ok: true }, game);
+    return { ok: true };
+  }
+
+  // The app went to the background: this device stops counting as open at once.
+  async away({ name, endpoint }) {
+    const game = await this.need();
+    if (seatOf(game.names, name) < 0) throw new HttpError(403, 'Not a player in this game');
+    markAway(this.seenAt, endpoint);
     return { ok: true };
   }
 
@@ -277,8 +285,11 @@ export class Game extends DurableObject {
   async notify(game, seat) {
     const sub = game.subs[seat];
     if (!sub) return;
-    // The app is open and will show the change itself, so no notification.
-    if (Date.now() - (this.seenAt.get(seat) ?? -Infinity) < ACTIVE_MS) return;
+    // The subscribed device has the app open and shows the change itself.
+    if (isOpen(this.seenAt, sub.endpoint, Date.now())) {
+      await this.record({ type: 'skip', seat, name: game.names[seat], ok: true, reason: 'open' });
+      return;
+    }
     try {
       const res = await pushTo(this.env, sub.endpoint);
       if (res) await this.record({ type: 'push', seat, name: game.names[seat], ok: res.ok, status: res.status });
@@ -372,7 +383,8 @@ export default {
       }
 
       if (!/^[a-z0-9]{8}$/.test(code) || ROUTES.get(action) !== request.method) throw new HttpError(404, 'Not found');
-      const body = request.method === 'GET' ? { name: url.searchParams.get('name') } : await readBody(request);
+      const body =
+        request.method === 'GET' ? { name: url.searchParams.get('name'), endpoint: url.searchParams.get('endpoint') } : await readBody(request);
       const stub = env.GAME.get(env.GAME.idFromName(code));
       return stub.fetch(`https://game/${action}`, { method: 'POST', body: JSON.stringify({ ...body, code }) });
     } catch (e) {

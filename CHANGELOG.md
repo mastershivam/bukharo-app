@@ -4,6 +4,7 @@ Add a line under "Not deployed yet" with every change. After a deploy, move thos
 
 ## Not deployed yet
 
+- Pushes are skipped only for the device that is subscribed and has polled the game in the last 6 seconds, or has gone to the background. Other open copies of the app under the same name no longer stop the push. Each skipped push is logged as a `skip` entry.
 ## Deployed 2026-12-26
 
 - Table chat: players can message each other on the table screen (up to 200 characters, newest 50 kept, every message in the log). A Chat button shows a flashing unread bubble. No push for chat.
