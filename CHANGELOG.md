@@ -4,12 +4,10 @@ Add a line under "Not deployed yet" with every change. After a deploy, move thos
 
 ## Not deployed yet
 
-- Table chat: players can message each other on the table screen (up to 200 characters, newest 50 kept, every message in the log). A Chat button shows a flashing unread bubble. No push for chat.
-- Table chat: a player who opens a game with chat already waiting sees the unread bubble. Before, the first view counted old chat as read.
-
-
 ## Deployed 2026-12-26
 
+- Table chat: players can message each other on the table screen (up to 200 characters, newest 50 kept, every message in the log). A Chat button shows a flashing unread bubble. No push for chat.
+- Table chat: a player who opens a game with chat already waiting sees the unread bubble. Before, the first view counted old chat as read.
 - Home screen is split into "Start a game" (name, players, Invite; no code needed) and "Join a game" (paste the invite link). Tapping Join with an empty field now says what to do instead of "That does not look like a game code".
 
 ## Deployed 2026-12-24
