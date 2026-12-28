@@ -767,7 +767,12 @@ function renderSummary(v, me, names, others) {
     ...rows,
     h('tr', { class: 'total' }, h('th', {}, 'Score'), seats.map((s) => h('th', {}, fmt(sum.scores[s])))),
   );
-  $('next').textContent = v.phase === 'matchOver' ? 'New match' : 'Next hand';
+  // At the end of a match, the result table is replaced by every game of the match.
+  const over = v.phase === 'matchOver';
+  $('sum-table').hidden = over;
+  $('match-games').hidden = !over;
+  if (over) $('match-games').replaceChildren(h('h3', {}, 'Every hand of the match'), ...handTables(v, me, names, others));
+  $('next').textContent = over ? 'New match' : 'Next hand';
   if (wasShown) return;
   // The table is taller than a phone, so bring the result (and its button) on screen.
   // Wait for a face-down finishing card to flip first, or the scroll would hide it.
@@ -775,10 +780,10 @@ function renderSummary(v, me, names, others) {
   if (!reduceMotion()) $('summary').animate([{ opacity: 0 }, { opacity: 1 }], EASE);
 }
 
-// Per-hand breakdown of the match, opened by tapping the status line at the top of the table.
-function renderBreakdown(v, me, names, others) {
+// One table per finished hand of the match (v.past), with each line and the score per player.
+function handTables(v, me, names, others) {
   const seats = [me, ...others];
-  const hands = v.past.map((hand) =>
+  return v.past.map((hand) =>
     h(
       'div',
       {},
@@ -792,6 +797,11 @@ function renderBreakdown(v, me, names, others) {
       ),
     ),
   );
+}
+
+// Opened by tapping the status line at the top of the table.
+function renderBreakdown(v, me, names, others) {
+  const hands = handTables(v, me, names, others);
   $('breakdown').replaceChildren(...(hands.length ? hands : [h('p', { class: 'muted' }, 'No hand has finished yet.')]));
 }
 
