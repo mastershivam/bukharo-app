@@ -4,11 +4,11 @@ Add a line under "Not deployed yet" with every change. After a deploy, move thos
 
 ## Not deployed yet
 
-- A game created before the dashboard index existed can be added to the dashboard with `POST /api/games/<code>/index` (shared password needed). Its state is not changed.
 
 
 ## Deployed 2026-12-28
 
+- A game created before the dashboard index existed can be added to the dashboard with `POST /api/games/<code>/index` (shared password needed). Its state is not changed.
 - When a match is over, its end screen lists every hand of the match with each line and the score per player, instead of only the last hand.
 - Tapping the status line at the top of the table (Hand N of 5, Hands won) opens the breakdown of every finished hand in the match: each line and the score per player.
 - While a chat message is unread, the table screen's header (with the flashing Chat bubble) stays pinned to the top when you scroll.
