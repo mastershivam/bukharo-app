@@ -1146,6 +1146,7 @@ function renderBadge() {
   const open = !$('chat').hidden;
   $('chat-badge').hidden = open || unread === 0;
   $('chat-badge').textContent = unread;
+  $('game-top').classList.toggle('pinned', !$('chat-badge').hidden); // keep the bubble in view while scrolling
 }
 
 function toggleChat() {

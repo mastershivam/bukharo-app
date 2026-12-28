@@ -4,6 +4,8 @@ Add a line under "Not deployed yet" with every change. After a deploy, move thos
 
 ## Not deployed yet
 
+- While a chat message is unread, the table screen's header (with the flashing Chat bubble) stays pinned to the top when you scroll.
+
 ## Deployed 2026-12-28
 
 - Opening a game clears all of the app's notifications from the notification center.
