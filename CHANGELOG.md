@@ -4,10 +4,10 @@ Add a line under "Not deployed yet" with every change. After a deploy, move thos
 
 ## Not deployed yet
 
-- When a match is over, its end screen lists every hand of the match with each line and the score per player, instead of only the last hand.
 
 ## Deployed 2026-12-28
 
+- When a match is over, its end screen lists every hand of the match with each line and the score per player, instead of only the last hand.
 - Tapping the status line at the top of the table (Hand N of 5, Hands won) opens the breakdown of every finished hand in the match: each line and the score per player.
 - While a chat message is unread, the table screen's header (with the flashing Chat bubble) stays pinned to the top when you scroll.
 - Opening a game clears all of the app's notifications from the notification center.
