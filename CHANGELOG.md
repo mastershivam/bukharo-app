@@ -4,6 +4,8 @@ Add a line under "Not deployed yet" with every change. After a deploy, move thos
 
 ## Not deployed yet
 
+- A game created before the dashboard index existed can be added to the dashboard with `POST /api/games/<code>/index` (shared password needed). Its state is not changed.
+
 
 ## Deployed 2026-12-28
 

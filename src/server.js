@@ -394,7 +394,15 @@ export default {
         return res;
       }
 
-      if (!/^[a-z0-9]{8}$/.test(code) || ROUTES.get(action) !== request.method) throw new HttpError(404, 'Not found');
+      if (!/^[a-z0-9]{8}$/.test(code)) throw new HttpError(404, 'Not found');
+      // Lists a game created before the index existed. Reads the game only; its state is not changed.
+      if (action === 'index' && request.method === 'POST') {
+        const found = await env.GAME.get(env.GAME.idFromName(code)).fetch('https://game/stats', { method: 'POST', body: JSON.stringify({ code }) });
+        if (!found.ok) return found;
+        await env.INDEX.get(env.INDEX.idFromName('all')).fetch('https://index/add', { method: 'POST', body: JSON.stringify({ code }) });
+        return json({ ok: true, code });
+      }
+      if (ROUTES.get(action) !== request.method) throw new HttpError(404, 'Not found');
       const body =
         request.method === 'GET' ? { name: url.searchParams.get('name'), endpoint: url.searchParams.get('endpoint') } : await readBody(request);
       const stub = env.GAME.get(env.GAME.idFromName(code));

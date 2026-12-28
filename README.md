@@ -112,6 +112,7 @@ bukharo/
 | `POST /api/games/<code>/chat` | Post a table chat message: `{ name, text }`, 1 to 200 characters after trimming. Players only. |
 | `GET /api/games/<code>/log?name=` | Game log. Players only. |
 | `GET /api/games/<code>/metrics?name=` | Per-game metrics. Players only. |
+| `POST /api/games/<code>/index` | Adds a game created before the index existed to the dashboard. Its state is not changed. Needs the shared password. Returns 404 if the game does not exist. |
 | `GET /api/push/key` | The VAPID public key, or null when push is not configured. |
 | `GET /api/dashboard` | Totals and every indexed game. Needs `APP_PASSWORD` to be set. |
 
