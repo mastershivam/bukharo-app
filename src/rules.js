@@ -47,7 +47,7 @@ function dealHand(starter, players, rng) {
 
 export function newMatch(rng = Math.random, players = 2) {
   const starter = Math.floor(rng() * players);
-  return { ...dealHand(starter, players, rng), handNo: 1, handsWon: Array(players).fill(0), phase: 'play', summary: null };
+  return { ...dealHand(starter, players, rng), handNo: 1, handsWon: Array(players).fill(0), phase: 'play', summary: null, past: [] };
 }
 
 export function validMeld(cards) {
@@ -106,6 +106,7 @@ function endHand(s) {
   if (winner !== null) s.handsWon[winner] += 1;
   s.phase = s.handNo >= HANDS_PER_MATCH ? 'matchOver' : 'handOver';
   s.summary = { scores, lines, winner: s.phase === 'matchOver' ? winnerOf(s.handsWon) : winner };
+  s.past = [...(s.past ?? []), { handNo: s.handNo, scores, lines }]; // every finished hand of this match
 }
 
 function passTurn(s) {
@@ -239,5 +240,6 @@ export function viewFor(s, seat) {
     handsWon: s.handsWon,
     phase: s.phase,
     summary: s.summary,
+    past: s.past ?? [],
   };
 }

@@ -203,7 +203,7 @@ The player with the highest score wins the hand and gets one hand won. **If two 
 ### Match
 
 - The match is 5 hands. Its winner is the player with the most hands won. A tie for the most hands won means nobody wins the match.
-- When a hand ends, both players see the scores and the table summary. Any player can then start the next hand (`next`). After the fifth hand, `next` starts a new match with a new random starter.
+- When a hand ends, both players see the scores and the table summary. Any player can then start the next hand (`next`). After the fifth hand, `next` starts a new match with a new random starter. Each finished hand's lines and scores are kept for the match (`past` in the game state, sent to both players). Tapping the status line at the top of the table ("Hand N of 5 · … · Hands won") shows them hand by hand.
 
 ### What each player sees
 

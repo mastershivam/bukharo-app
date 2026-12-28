@@ -160,6 +160,16 @@ test('scoring: 13-card meld is 200 (not 300), table minus hand', () => {
   assert.equal(sum.winner, 0);
 });
 
+test('viewFor: finished hands of the match are listed in past, with their breakdown', () => {
+  const s = base({ drawn: true, stock: [], hands: [[card(2, 'D'), card(3, 'D')], [card(10, 'S')]] });
+  const out = applyMove(s, 0, { type: 'discard', card: card(2, 'D').id });
+  const past = viewFor(out, 1).past;
+  assert.equal(past.length, 1);
+  assert.equal(past[0].handNo, 1);
+  assert.deepEqual(past[0].scores, out.summary.scores);
+  assert.deepEqual(past[0].lines, out.summary.lines);
+});
+
 test('scoring: 7-card meld gets 100 bonus', () => {
   const run7 = [2, 3, 4, 5, 6, 7, 8].map((r) => card(r, 'H'));
   const sum = scoreWith([{ id: 1, cards: run7 }]);

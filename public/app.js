@@ -775,6 +775,26 @@ function renderSummary(v, me, names, others) {
   if (!reduceMotion()) $('summary').animate([{ opacity: 0 }, { opacity: 1 }], EASE);
 }
 
+// Per-hand breakdown of the match, opened by tapping the status line at the top of the table.
+function renderBreakdown(v, me, names, others) {
+  const seats = [me, ...others];
+  const hands = v.past.map((hand) =>
+    h(
+      'div',
+      {},
+      h('h3', {}, `Hand ${hand.handNo}`),
+      h(
+        'table',
+        {},
+        h('tr', {}, h('th', {}), seats.map((s) => h('th', {}, s === me ? 'You' : names[s]))),
+        hand.lines[me].map((l, i) => h('tr', {}, h('td', {}, l.label), seats.map((s) => h('td', {}, fmt(hand.lines[s][i].points))))),
+        h('tr', { class: 'total' }, h('th', {}, 'Score'), seats.map((s) => h('th', {}, fmt(hand.scores[s])))),
+      ),
+    ),
+  );
+  $('breakdown').replaceChildren(...(hands.length ? hands : [h('p', { class: 'muted' }, 'No hand has finished yet.')]));
+}
+
 function renderGame() {
   if (S.drag) return; // mid-drag: the drop re-renders
   const p = S.payload;
@@ -823,6 +843,7 @@ function renderGame() {
   const won = others.map((s) => `, ${names[s]} ${v.handsWon[s]}`).join('');
   const extra = v.extraLeft ? 'Bukharo not picked up' : 'Bukharo picked up';
   $('info').textContent = `Hand ${v.handNo} of 5 · ${extra} · Hands won: you ${v.handsWon[me]}${won}`;
+  renderBreakdown(v, me, names, others);
   $('turn').textContent =
     v.phase === 'matchOver'
       ? 'Match over'
@@ -1213,6 +1234,10 @@ function init() {
   $('install').open = isIos();
   $('w-share').onclick = run(() => shareInvite(S.code));
   $('back').onclick = () => (location.hash = '#/');
+  $('info').onclick = () => {
+    $('breakdown').hidden = !$('breakdown').hidden;
+    $('info').setAttribute('aria-expanded', String(!$('breakdown').hidden));
+  };
   $('draw').onclick = () => send({ type: 'draw' });
   $('take').onclick = () => send({ type: 'takePile' });
   $('group').onclick = group;

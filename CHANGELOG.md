@@ -4,6 +4,8 @@ Add a line under "Not deployed yet" with every change. After a deploy, move thos
 
 ## Not deployed yet
 
+- Tapping the status line at the top of the table (Hand N of 5, Hands won) opens the breakdown of every finished hand in the match: each line and the score per player.
+
 
 ## Deployed 2026-12-28
 
