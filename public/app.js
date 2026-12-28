@@ -490,8 +490,19 @@ async function renderHome() {
 
 // ---------- game table ----------
 
+// Opening a game clears this app's notifications from the notification center.
+async function clearNotifications() {
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    for (const n of await reg.getNotifications()) n.close();
+  } catch {
+    // no service worker here, nothing to clear
+  }
+}
+
 function openGame(code) {
   cancelFlights();
+  clearNotifications();
   S.code = code;
   S.payload = null;
   S.json = '';
