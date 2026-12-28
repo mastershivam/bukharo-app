@@ -4,6 +4,7 @@ Add a line under "Not deployed yet" with every change. After a deploy, move thos
 
 ## Not deployed yet
 
+- The home screen has a collapsed "How to play" accordion above "Start a game", with the game rules as the code enforces them.
 
 
 ## Deployed 2026-12-28
