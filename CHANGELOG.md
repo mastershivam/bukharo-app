@@ -4,6 +4,8 @@ Add a line under "Not deployed yet" with every change. After a deploy, move thos
 
 ## Not deployed yet
 
+## Deployed 2026-12-28
+
 - Opening a game clears all of the app's notifications from the notification center.
 
 ## Deployed 2026-12-26
