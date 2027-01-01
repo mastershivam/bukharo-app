@@ -222,6 +222,8 @@ a { color: var(--gold); }
 .meld .card { width: 38px; height: 54px; }
 .meld .card b { font-size: 0.9rem; }
 .card[aria-pressed="true"] { transform: translateY(-10px); border-color: var(--gold); }
+/* a card drawn this hand: gold ring until it is played (static, so re-renders on tap don't restart it) */
+.card.fresh { outline: 3px solid var(--gold); outline-offset: 3px; }
 /* discard pile: a small deterministic tilt per card (set inline from its id) */
 #discard-cards .card { rotate: var(--tilt, 0deg); }
 @media (hover: hover) {

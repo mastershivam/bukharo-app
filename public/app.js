@@ -41,6 +41,8 @@ const painted = {}; // container id -> keys last painted, so only new items anim
 const FLIP_AFTER_MS = 1500;
 const turnedUp = new Set(); // finishing cards already flipped, as code:hand:id
 let shownDown = null; // code:hand:id of the card last painted face down
+let shownHand = null; // hand number of the last painted hand
+let freshIds = new Set(); // cards drawn this hand and not played yet; ringed in the hand
 
 // ---------- helpers ----------
 
@@ -935,11 +937,16 @@ function renderGame() {
   );
   fadeNew($('staged'), S.staged.length ? S.staged.map((g) => g.join()) : ['none']);
   const handBefore = snapshotHand();
+  // Cards drawn during this hand (a new hand deals everything, so it resets) are ringed until they are played.
+  const sameHand = !first && shownHand === v.handNo;
+  if (!sameHand) freshIds = new Set();
+  for (const c of loose) if (sameHand && !handBefore.has(String(c.id))) freshIds.add(c.id);
+  freshIds = new Set([...freshIds].filter((id) => loose.some((c) => c.id === id)));
   $('hand').replaceChildren(
     ...loose.map((c) => {
       const on = S.sel.has(c.id);
       return cardEl(c, {
-        class: on ? 'sel' : '',
+        class: [on ? 'sel' : '', freshIds.has(c.id) ? 'fresh' : ''].filter(Boolean).join(' '),
         'aria-pressed': String(on),
         'data-id': String(c.id),
         onclick: () => tapCard(c.id),
@@ -947,6 +954,7 @@ function renderGame() {
     }),
   );
   if (!first) flipHand(handBefore);
+  shownHand = v.handNo;
   if (S.focusId !== null) {
     handEl(S.focusId)?.focus();
     S.focusId = null;

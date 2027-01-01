@@ -211,6 +211,7 @@ The player with the highest score wins the hand and gets one hand won. **If two 
 - You see your own hand, the discard pile, all melds on the table, the number of cards each player holds, the stock count, and whether the extra pile is still there.
 - You don't see other players' hands, the stock or the extra pile.
 - Each player's own card order is set by drag and drop (client only). Hands are never sorted automatically.
+- Cards you draw during a hand get a gold ring (`.card.fresh` in `public/style.css`, set by `renderGame` in `public/app.js`) so you can spot them. The ring stays until you play the card or a new hand is dealt; a new deal clears it. It is client only and changes no rules.
 - Declaring and finishing cards are shown face down (`downCard`) until the turn or the hand moves on.
 
 ### Refused moves
