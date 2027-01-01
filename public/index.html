@@ -60,10 +60,10 @@
       </select>
       <fieldset class="rules-pick">
         <legend>Optional rules</legend>
-        <label><input type="checkbox" id="rule-jokerA"> Jokers: the 2 of spades and 7 of diamonds are wild</label>
-        <label><input type="checkbox" id="rule-jokerB"> Two jokers per deck</label>
-        <label><input type="checkbox" id="rule-wrap"> Around the house: runs may wrap past the ace (K-A-2)</label>
-        <label><input type="checkbox" id="rule-fivePairs"> Five pairs: lay down five pairs of identical cards to pick up the Bukharo</label>
+        <label><input type="checkbox" id="rule-jokerA"> The 2 of spades and 7 of diamonds are wild cards</label>
+        <label><input type="checkbox" id="rule-jokerB"> Two unique jokers per deck are in play</label>
+        <label><input type="checkbox" id="rule-wrap"> Around the house: runs can wrap past the ace, like K-A-2</label>
+        <label><input type="checkbox" id="rule-fivePairs"> Five pairs: lay down five matching pairs to pick up the Bukharo</label>
       </fieldset>
       <button id="invite" class="primary">Invite</button>
     </div>
@@ -94,7 +94,7 @@
       <p><strong>Optional rules</strong> (chosen when the game is invited; all off by default):</p>
       <ul>
         <li><strong>Jokers:</strong> the 2 of spades and 7 of diamonds are wild. Each shows its own face and value, marked as a joker. A group with one of them is not a pure sequence, so it does not count toward the two runs.</li>
-        <li><strong>Two jokers per deck:</strong> two extra JOKER cards per deck. Each can stand for any suit and rank, and counts 10 points. A run with one of them is still a pure sequence.</li>
+        <li><strong>Two unique jokers per deck:</strong> two extra JOKER cards per deck. Each can stand for any suit and rank, and counts 10 points. A run with one of them is still a pure sequence.</li>
         <li><strong>Around the house:</strong> a run may wrap past the ace, for example K-A-2 or Q-K-A-2-3, up to 13 cards (a whole suit). A wrapped run is a pure sequence.</li>
         <li><strong>Five pairs:</strong> lay down five pairs of identical cards in one turn, then discard one card and take the Bukharo. It scores +100 and ends no hand, and you don't need two runs for your first lay down. Later identical cards can join one of these pairs, but no other identical pairs can be laid down.</li>
       </ul>
@@ -172,7 +172,7 @@
         <button id="clear-cache">Clear cache</button>
         <button id="me-signout" class="primary">Sign out</button>
       </div>
-      <p class="muted small">Your games stay on this device.</p>
+      <p id="st-sync" class="muted small">Your games stay on this device.</p>
     </div>
   </section>
 
