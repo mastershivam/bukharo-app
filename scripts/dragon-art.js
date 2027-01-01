@@ -83,19 +83,24 @@ const leg = (x, y, turn, flip = 1) => `<g transform="translate(${x} ${y}) rotate
 <path d="M10 5C15 3 19 5 20 9C17 7 15 8 13 9C17 10 18 13 17 16C15 12 12 11 10 11C11 13 10 16 7 17C9 13 8 10 9 7Z" fill="${INK}"/></g>`;
 
 // The head in profile, drawn facing right with its neck at 0,0. flip = -1 turns it to face left.
-const head = (x, y, turn, { flip = 1, antlers = false, open = true } = {}) => {
+// A long hooked snout, a heavy brow over a slit eye, swept-back horns and open jaws full of fangs.
+const head = (x, y, turn, { flip = 1, antlers = false } = {}) => {
   const horns = antlers
-    ? `<path d="M2-9C-2-18-9-21-16-22M-7-19L-7-27M-1-14L-12-14M7-10C6-19 1-25-4-29M4-20L9-27" stroke="${INK}" stroke-width="2" fill="none" stroke-linecap="round"/>`
-    : `<path d="M3-9C-3-19-12-23-22-21C-13-18-8-13-6-6ZM9-10C7-19 1-26-8-29C-2-23-1-16 0-10Z" fill="${INK}" stroke="${W}" stroke-width=".7"/>`;
-  return `<g transform="translate(${x} ${y}) rotate(${turn}) scale(${flip} 1)">
-<path d="M4-6C-6-14-16-10-24-14C-19-7-14-7-12-5C-18-4-22-1-27 1C-19 1-15 2-13 3C-17 6-19 10-23 13C-14 11-6 12 4 7Z" fill="url(#c)" stroke="${W}" stroke-width=".8"/>
+    ? `<path d="M4-10C-3-17-12-19-25-17C-15-22-4-20 9-12ZM-7-18C-11-23-16-25-22-26C-14-28-7-25-3-19ZM11-11C6-19-2-25-13-29C-1-29 9-22 15-11Z" fill="${INK}" stroke="${W}" stroke-width=".5"/>`
+    : `<path d="M3-10C-6-19-17-21-30-16C-19-25-4-22 9-12ZM11-12C5-23-6-29-20-30C-6-36 9-27 16-11Z" fill="${INK}" stroke="${W}" stroke-width=".6"/>`;
+  return `<g transform="translate(${x} ${y}) rotate(${turn}) scale(${flip * 1.12} 1.12)">
+<path d="M5-8C-5-13-14-8-27-12L-16-5L-29-2L-15 0L-25 7L-11 5L-19 15L-4 9L-7 17L6 9Z" fill="url(#c)" stroke="${W}" stroke-width=".7" stroke-linejoin="round"/>
 ${horns}
-${open ? `<path d="M2 4C8 8 14 13 25 11C23 16 14 18 7 15C2 13-1 9-2 5Z" fill="url(#s)" stroke="${INK}" stroke-width=".9"/><path d="M6 6C12 9 17 9 22 9C17 13 10 12 6 6Z" fill="#c8102e"/>` : ''}
-<path d="M-2-7C2-12 10-13 15-9C19-6 24-7 28-6C32-4 32 1 28 2C21 3 16 4 12 5C7 8 1 8-3 5Z" fill="url(#s)" stroke="${INK}" stroke-width=".9" stroke-linejoin="round"/>
-<path d="M12 4.500l2 4l2-4.200l2.500 3.600l2-4" fill="${W}" stroke="${INK}" stroke-width=".5" stroke-linejoin="round"/>
-<path d="M5-6C9-9 13-8 15-5C11-4 8-4 5-6Z" fill="${INK}"/><circle cx="10.500" cy="-5.800" r="1.100" fill="${W}"/>
-<path d="M26-3.500q2-1 3 .5" stroke="${INK}" stroke-width="1" fill="none" stroke-linecap="round"/>
-<path d="M25 0C34 1 37 9 31 14C27 17 28 22 33 23M19 2C23 10 18 14 20 20" stroke="${INK}" stroke-width=".9" fill="none" stroke-linecap="round"/></g>`;
+<path d="M3 2L34-3L29 13L9 10Z" fill="#6d0a1c"/>
+<path d="M-3 4L9 8C15 10 22 11 31 9L33 7L31 13C24 18 12 18 4 14L-4 10Z" fill="url(#s)" stroke="${INK}" stroke-width=".9" stroke-linejoin="round"/>
+<path d="M12 9C18 6 22 8 28 5L35 3M28 5L33 8" stroke="#e0203c" stroke-width="1.100" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M13 10.500l2.500-5l1.500 5.500M21 11l3-6.500l1 6.500M27 10l4-7v6.500" fill="${W}" stroke="${INK}" stroke-width=".5" stroke-linejoin="round"/>
+<path d="M-5-7C-1-13 7-15 13-12L19-9C24-8 28-9 32-11C37-11 40-6 38 1C37-3 35-4 33-3C27-1 20 0 13 2L6 4L-4 6Z" fill="url(#s)" stroke="${INK}" stroke-width=".9" stroke-linejoin="round"/>
+<path d="M33-1.500C32 3 31 6 28 8C29 4 29 2 28.500-.5ZM23 0C22.500 3 21.500 5 19.500 6C20 4 19.500 2 19 .8ZM16 1.400L14 5.500L12 2.300Z" fill="${W}" stroke="${INK}" stroke-width=".5" stroke-linejoin="round"/>
+<path d="M7-4.500L18-4.800C16-1.500 11-1 7-4.500Z" fill="${W}" stroke="${INK}" stroke-width=".6"/><path d="M13-5.200L12.300-1.800" stroke="${INK}" stroke-width="1.300" stroke-linecap="round"/>
+<path d="M-1-12C6-11 13-8 21-4C14-4.500 8-5.500 3-7Z" fill="${INK}"/>
+<path d="M31-8l4 1M20-6.500L29-7M1 1C5 0 8 1 11 0" stroke="${INK}" stroke-width=".8" fill="none" stroke-linecap="round"/>
+<path d="M34-1C40 6 37 15 29 19" stroke="${INK}" stroke-width=".9" fill="none" stroke-linecap="round"/></g>`;
 };
 
 const emblem = (d) => `<g transform="translate(56 68) scale(34 46)"><path d="${d}" fill="url(#c)"/><path d="${d}" transform="scale(.9)" fill="none" stroke="${W}" stroke-width=".018"/></g>`;
@@ -108,7 +113,7 @@ const cloud = (x, y, k = 1) => `<path transform="translate(${x} ${y}) scale(${k}
 
 const DRAGONS = {
   // Hearts: a wingless serpent with antlers, looping through the heart.
-  H: () => `${cloud(2, 112)}${blossom(82, 14, 3, 'url(#c)')}${blossom(72, 7, 2, GREY)}${blossom(14, 66, 2.400, 'url(#c)')}
+  H: () => `${cloud(2, 112)}${blossom(86, 118, 3, 'url(#c)')}${blossom(78, 126, 2, GREY)}${blossom(14, 66, 2.400, 'url(#c)')}
 ${body([[22, 118], [36, 138], [82, 130], [80, 108], [78, 86], [28, 100], [28, 76], [28, 54], [80, 74], [76, 50], [74, 38], [62, 32], [52, 36]], 17, 1)}
 ${leg(66, 97, -40)}${leg(35, 66, 150)}
 ${head(52, 36, 8, { flip: -1, antlers: true })}
@@ -140,7 +145,7 @@ ${flame(24, 68, 0.55, GREY)}${flame(20, 72, 0.38, 'url(#c)')}`;
   C: () => `${cloud(52, 6, 0.9)}${cloud(40, 116, -0.9)}${blossom(84, 120, 2.600, 'url(#c)')}
 ${body([[44, 82], [40, 100], [70, 108], [76, 86], [84, 60], [54, 40], [32, 54], [6, 72], [16, 116], [48, 122], [76, 128], [94, 104], [82, 74], [76, 58], [68, 50], [56, 52]], 15, 1)}
 ${leg(22, 104, 110)}${leg(83, 104, 10)}
-${head(56, 52, 28, { flip: -1, open: false })}
+${head(56, 52, 28, { flip: -1 })}
 <circle cx="55" cy="84" r="9" fill="${W}" stroke="${INK}" stroke-width=".9"/><path d="M50 84a5 5 0 1 0 5-5a3.500 3.500 0 1 0 0 7" stroke="url(#c)" stroke-width="1.800" fill="none" stroke-linecap="round"/>`,
 };
 

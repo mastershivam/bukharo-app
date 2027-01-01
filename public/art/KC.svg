@@ -7,8 +7,10 @@
 <path d="M48 104h12l4 28H44Z" fill="#ffffff"/><path d="M54 109L58.9 116L54 123L49.1 116Z" fill="url(#c)"/>
 <path d="M49.500 48H58.500L59.500 64Q54 68 48.500 64Z" fill="#e4cfc4"/><path d="M44 30C38 36 40 50 36 56C43 58 47 52 46 44ZM64 30C70 36 68 50 74 56C66 59 61 52 62 44Z" fill="#b9b5b1"/><path d="M43 37C43 28 48 25 54 25S65 28 65 37C65 47 59 57 54 57S43 47 43 37Z" fill="#fbf1ea"/>
 <path d="M58 26C63 28 65 32 65 37C65 46 60 55 55 57C60 49 62 38 58 26Z" fill="#e4cfc4"/>
-<path d="M45.500 36.500Q48.500 34.500 52 36M57 36Q60 34.500 62.500 36.500" stroke="#1b1a1e" stroke-width=".9" fill="none" stroke-linecap="round"/>
-<path d="M46.500 40Q49 42.200 51.800 40M57.200 40Q59.800 42.200 62 40" stroke="#1b1a1e" stroke-width="1.500" fill="none" stroke-linecap="round"/>
+<path d="M45 36.500Q48.500 34 52.500 36.800M55.800 36.800Q59.500 34 63.500 36.500" stroke="#1b1a1e" stroke-width="1" fill="none" stroke-linecap="round"/>
+<path d="M46 40.500Q49 38 52 40.500Q49 42 46 40.500ZM56.500 40.500Q59.500 38 62.500 40.500Q59.500 42 56.500 40.500Z" fill="#ffffff"/>
+<circle cx="49.300" cy="40.200" r="1.250" fill="#1b1a1e"/><circle cx="59.800" cy="40.200" r="1.250" fill="#1b1a1e"/>
+<path d="M45 40.800Q48.500 36.800 52.300 40.300M56.200 40.300Q60 36.800 63.800 40.800" stroke="#1b1a1e" stroke-width="1.300" fill="none" stroke-linecap="round"/>
 <path d="M55 39.500L55.800 46.500L53.500 47.200" stroke="#b9b5b1" stroke-width=".9" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M51.300 50.500Q53 49.200 54.500 50.200Q56 49.200 57.700 50.500Q54.500 54.200 51.300 50.500Z" fill="#c8102e"/>
 <path d="M43 43C44 56 45 66 39 76C47 77 50 74 52 72C51 82 54 92 62 98C61 90 66 88 66 82C70 84 74 82 76 78C68 74 66 60 65 43C62 50 59 50 54.500 48C49 50 46 50 43 43Z" fill="#eceae7" stroke="#b9b5b1" stroke-width=".8"/>

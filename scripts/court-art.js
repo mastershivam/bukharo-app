@@ -32,8 +32,10 @@ const neck = `<path d="M49.500 48H58.500L59.500 64Q54 68 48.500 64Z" fill="${SKI
 // A long oval face with lowered eyes, fine brows and small red lips.
 const face = `<path d="M43 37C43 28 48 25 54 25S65 28 65 37C65 47 59 57 54 57S43 47 43 37Z" fill="${SKIN}"/>
 <path d="M58 26C63 28 65 32 65 37C65 46 60 55 55 57C60 49 62 38 58 26Z" fill="${SKIN_SHADE}"/>
-<path d="M45.500 36.500Q48.500 34.500 52 36M57 36Q60 34.500 62.500 36.500" stroke="${HAIR}" stroke-width=".9" fill="none" stroke-linecap="round"/>
-<path d="M46.500 40Q49 42.200 51.800 40M57.200 40Q59.800 42.200 62 40" stroke="${HAIR}" stroke-width="1.500" fill="none" stroke-linecap="round"/>
+<path d="M45 36.500Q48.500 34 52.500 36.800M55.800 36.800Q59.500 34 63.500 36.500" stroke="${HAIR}" stroke-width="1" fill="none" stroke-linecap="round"/>
+<path d="M46 40.500Q49 38 52 40.500Q49 42 46 40.500ZM56.500 40.500Q59.500 38 62.500 40.500Q59.500 42 56.500 40.500Z" fill="${W}"/>
+<circle cx="49.300" cy="40.200" r="1.250" fill="${HAIR}"/><circle cx="59.800" cy="40.200" r="1.250" fill="${HAIR}"/>
+<path d="M45 40.800Q48.500 36.800 52.300 40.300M56.200 40.300Q60 36.800 63.800 40.800" stroke="${HAIR}" stroke-width="1.300" fill="none" stroke-linecap="round"/>
 <path d="M55 39.500L55.800 46.500L53.500 47.200" stroke="${GREY}" stroke-width=".9" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
 <path d="M51.300 50.500Q53 49.200 54.500 50.200Q56 49.200 57.700 50.500Q54.500 54.200 51.300 50.500Z" fill="${RED}"/>`;
 
@@ -84,7 +86,7 @@ const jester = () => `<path d="M58 12L69 48L104 50L76 72L87 108L58 88L29 108L40 
 <path d="M54 59C68 60 78 70 81 90C83 106 88 120 92 132H20C27 118 27 100 31 84C35 70 43 61 54 59Z" fill="url(#c)"/>
 <path d="M54 59C68 60 78 70 81 90C83 106 88 120 92 132H56Z" fill="${HAIR}"/>
 ${diamond(56, 84, 9, W)}${diamond(56, 102, 9, W)}${diamond(56, 120, 9, W)}${diamond(43, 93, 9, HAIR)}${diamond(43, 111, 9, HAIR)}${diamond(69, 93, 9, 'url(#c)')}${diamond(69, 111, 9, 'url(#c)')}
-${neck}${face}<circle cx="47.500" cy="46" r="2.600" fill="${RED}" opacity=".7"/><circle cx="61" cy="46" r="2.600" fill="${RED}" opacity=".7"/>
+${neck}${face}${diamond(49.200, 45.500, 3, RED)}${diamond(59.800, 45.500, 3, RED)}
 <path d="M33 62L43 59L44 71L50 63L54 76L59 63L64 71L66 59L76 62L68 55L54 64L41 55Z" fill="${W}" stroke="${GREY}" stroke-width=".9" stroke-linejoin="round"/>
 <path d="M43 32C42 22 36 17 28 20C22 23 21 30 23 37C27 26 35 27 43 36Z" fill="url(#c)"/>
 <path d="M65 32C66 22 72 17 80 20C86 23 87 30 85 37C81 26 73 27 65 36Z" fill="${HAIR}"/>
@@ -93,7 +95,7 @@ ${neck}${face}<circle cx="47.500" cy="46" r="2.600" fill="${RED}" opacity=".7"/>
 <circle cx="23" cy="39" r="3.200" fill="${HAIR}"/><circle cx="85" cy="39" r="3.200" fill="url(#c)"/><circle cx="75" cy="16" r="3.200" fill="url(#c)"/>
 <path d="M34 130L27 72" stroke="${HAIR}" stroke-width="2.200" stroke-linecap="round"/>
 <path d="M27 66C20 66 16 61 17 55C20 59 23 60 26 59ZM29 65C34 63 39 59 38 53C36 58 32 59 29 59Z" fill="url(#c)"/><circle cx="17" cy="55" r="1.700" fill="${HAIR}"/><circle cx="38" cy="53" r="1.700" fill="${HAIR}"/>
-<circle cx="27.500" cy="66" r="6.500" fill="${SKIN}" stroke="${SKIN_SHADE}" stroke-width=".8"/><path d="M24.500 64.500h2M29 64.500h2M24.500 68Q27.500 71 30.500 68" stroke="${HAIR}" stroke-width=".9" fill="none" stroke-linecap="round"/>
+<circle cx="27.500" cy="66" r="6.500" fill="${SKIN}" stroke="${SKIN_SHADE}" stroke-width=".8"/><path d="M23.500 63l3.500 1.500M31.500 63l-3.500 1.500M24.500 68.500Q27.500 70 30.500 68.500" stroke="${HAIR}" stroke-width=".9" fill="none" stroke-linecap="round"/>
 <path d="M21 72L25 78L28 72L31 78L34 71Z" fill="${W}" stroke="${GREY}" stroke-width=".7"/>
 ${hand(32, 106, -15)}`;
 
