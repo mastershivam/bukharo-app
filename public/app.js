@@ -1459,6 +1459,15 @@ async function tick() {
 
 function init() {
   $('name').value = S.name;
+  // Typed names save as you type; the home list picks them up on its next refresh (tick). readName still validates on the actions.
+  const saveTypedName = (e) => {
+    const n = e.target.value.trim();
+    S.name = n;
+    localStorage.setItem('bukharo.name', n);
+    $(e.target.id === 'name' ? 'join-name' : 'name').value = e.target.value;
+  };
+  $('name').addEventListener('input', saveTypedName);
+  $('join-name').addEventListener('input', saveTypedName);
   $('invite').onclick = run(invite);
   $('joinbtn').onclick = run(joinByCode);
   $('accept').onclick = run(acceptJoin);
