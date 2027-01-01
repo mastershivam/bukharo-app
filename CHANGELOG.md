@@ -4,6 +4,9 @@ Add a line under "Not deployed yet" with every change. After a deploy, move thos
 
 ## Not deployed yet
 
+- Dashboard (`/dashboard.html`) has the game's dark felt theme by default, with no toggle.
+- Dashboard charts: games started per day and moves per day for the last 14 days, and games by status. Inline SVG from the data already loaded, readable on a phone.
+- Home Screen install help has Android (Chrome) steps next to the iPhone ones; the Privacy and Terms links sit in a footer on the home screen; the manifest lists the 192 px icon.
 - Number cards (2 to 10) have classic printed pip layouts on an off-white face, with the rank and suit in two corners. Pips on the 8, 9 and 10 no longer crowd each other or the corner "10".
 - Card art: each ace has an engraved ornamental suit with corner scrollwork; jacks, queens, kings and the rule-B joker have original illustrated artwork (SVG files in `public/art/`, no third-party characters) with the rank and suit in the top-left corner; the joker is a jester marked JOKER. The rule-A jokers (2 of spades, 7 of diamonds) are unchanged.
 - Live-site review fixes: secondary text and the unread badge are darker for contrast (hint text about 5.6:1, badge about 6.6:1); the draw stack dims when it is not your turn; the drop target and joker edge use the one gold, and the fresh-card ring is white so gold marks only selection, the active player, the turn and primary buttons. The home screen already opens Start a game for a first-time visitor, so no change there.

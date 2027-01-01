@@ -7,14 +7,15 @@
 <link rel="icon" href="/icon.png">
 <link rel="apple-touch-icon" href="/icon.png">
 <style>
-  :root { --ink:#1d1d1f; --muted:#6e6e73; --line:#d2d2d7; --bg:#f5f5f7; --card:#fff; --accent:#0b5cad; }
+  /* Same dark felt palette as the game (style.css), dark by default. */
+  :root { --ink:#f7f4ea; --muted:rgba(247,244,234,0.72); --line:rgba(255,255,255,0.14); --bg:#0f4430; --card:rgba(0,0,0,0.28); --accent:#e9c46a; --felt-deep:#0a3224; color-scheme:dark; }
   * { box-sizing: border-box; }
-  body { margin:0; font:14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color:var(--ink); background:var(--bg); }
-  header { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:16px 24px; background:var(--card); border-bottom:1px solid var(--line); position:sticky; top:0; }
+  body { margin:0; font:14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color:var(--ink); background:radial-gradient(ellipse at 50% 0%, #1b6749 0%, var(--bg) 60%, var(--felt-deep) 100%) fixed; min-height:100vh; }
+  header { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:16px 24px; background:var(--felt-deep); border-bottom:1px solid var(--line); position:sticky; top:0; }
   h1 { font-size:18px; margin:0; }
   h2 { font-size:15px; margin:0 0 10px; }
   main { padding:20px 24px 40px; max-width:1200px; margin:0 auto; }
-  button { font:inherit; padding:6px 12px; border:1px solid var(--line); border-radius:6px; background:var(--card); cursor:pointer; }
+  button { font:inherit; padding:6px 12px; border:1px solid var(--line); border-radius:6px; background:var(--card); color:var(--ink); cursor:pointer; }
   button:hover { border-color:var(--accent); color:var(--accent); }
   #status { color:var(--muted); }
   .tiles { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:12px; margin-bottom:20px; }
@@ -26,12 +27,15 @@
   th, td { text-align:left; padding:7px 8px; border-bottom:1px solid var(--line); white-space:nowrap; }
   th { color:var(--muted); font-weight:500; font-size:12px; }
   tr.click { cursor:pointer; }
-  tr.click:hover td { background:#f0f6fc; }
-  tr.sel td { background:#e6f0fb; }
+  tr.click:hover td { background:rgba(233,196,106,0.08); }
+  tr.sel td { background:rgba(233,196,106,0.16); }
   .click-cell { cursor:pointer; color:var(--accent); }
   .click-cell:hover { text-decoration:underline; }
   .tile.click { cursor:pointer; }
   .tile.click:hover { border-color:var(--accent); }
+  .charts { display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:12px; margin-bottom:20px; }
+  .charts section { margin-bottom:0; }
+  .charts svg { display:block; width:100%; height:auto; }
   .num { text-align:right; }
   .empty { color:var(--muted); padding:12px 0; }
   .muted { color:var(--muted); margin-bottom:8px; }
@@ -45,6 +49,7 @@
 <main>
   <div class="muted">Click any tile or figure to see the detail behind it.</div>
   <div class="tiles" id="tiles"></div>
+  <div class="charts" id="charts"></div>
   <section>
     <h2>Games</h2>
     <div id="games"></div>
@@ -230,6 +235,81 @@ function renderTiles() {
   }
 }
 
+// Bar chart as inline SVG. buckets: [{ label, value, title }]. Scales to its box, so it reads on a phone.
+const SVG_NS = 'http://www.w3.org/2000/svg';
+function barChart(title, buckets, labelEvery = 1) {
+  const sec = el('section');
+  sec.append(el('h2', title));
+  const W = 420, H = 140, top = 12, base = H;
+  const max = Math.max(1, ...buckets.map((b) => b.value));
+  const bw = W / Math.max(1, buckets.length);
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', `0 0 ${W} ${H + 22}`);
+  svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', title);
+  buckets.forEach((b, i) => {
+    const h = (b.value / max) * (base - top);
+    const rect = document.createElementNS(SVG_NS, 'rect');
+    rect.setAttribute('x', i * bw + bw * 0.15);
+    rect.setAttribute('y', base - h);
+    rect.setAttribute('width', bw * 0.7);
+    rect.setAttribute('height', Math.max(h, 0));
+    rect.setAttribute('rx', 2);
+    rect.style.fill = 'var(--accent)';
+    const tip = document.createElementNS(SVG_NS, 'title');
+    tip.textContent = `${b.title ?? b.label}: ${b.value}`;
+    rect.append(tip);
+    svg.append(rect);
+    if (i % labelEvery === 0) {
+      const t = document.createElementNS(SVG_NS, 'text');
+      t.setAttribute('x', i * bw + bw / 2);
+      t.setAttribute('y', H + 16);
+      t.setAttribute('text-anchor', 'middle');
+      t.setAttribute('font-size', 12);
+      t.style.fill = 'var(--muted)';
+      t.textContent = b.label;
+      svg.append(t);
+    }
+  });
+  sec.append(svg);
+  return sec;
+}
+
+// Counts per calendar day for the last 14 days (local time).
+function lastDays(n = 14) {
+  const days = [];
+  for (let i = n - 1; i >= 0; i--) {
+    const d = new Date(Date.now() - i * 864e5);
+    days.push({ key: d.toLocaleDateString('en-CA'), label: d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) });
+  }
+  return days;
+}
+function perDay(times) {
+  const days = lastDays();
+  const count = new Map(days.map((d) => [d.key, 0]));
+  for (const t of times) {
+    const k = new Date(t).toLocaleDateString('en-CA');
+    if (count.has(k)) count.set(k, count.get(k) + 1);
+  }
+  return days.map((d) => ({ label: d.label, value: count.get(d.key) }));
+}
+
+function renderCharts() {
+  const box = $('charts');
+  box.replaceChildren();
+  const o = data.overview;
+  box.append(
+    barChart('Games started, last 14 days', perDay(data.games.map((g) => g.createdAt).filter((t) => t != null)), 2),
+    barChart('Moves, last 14 days', perDay(data.games.flatMap((g) => g.moveLog.map((m) => m.at)).filter((t) => t != null)), 2),
+    barChart('Games by status', [
+      { label: 'Waiting', value: o.waiting },
+      { label: 'In play', value: o.inPlay },
+      { label: 'Between', value: o.betweenHands },
+      { label: 'Over', value: o.matchOver },
+    ]),
+  );
+}
+
 function renderGames() {
   const box = $('games');
   box.replaceChildren();
@@ -341,6 +421,7 @@ function wrap(node) {
 
 function render() {
   renderTiles();
+  renderCharts();
   renderGames();
   if (selected) showGame(selected);
 }
