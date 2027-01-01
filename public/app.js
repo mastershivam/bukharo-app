@@ -425,7 +425,7 @@ function cardEl(c, attrs = {}) {
   // A rule-B joker has no face: it is shown as JOKER. A rule-A joker keeps its own face and value, marked as a joker.
   const jokerB = c.joker === 'B';
   const art = jokerB ? 'JK' : c.r === 1 || c.r >= 11 ? c.r : null;
-  const cls = ['card', isRed(c) && !jokerB ? 'red' : 'black', c.joker === 'A' ? 'joker' : '', art ? 'face' : '', attrs.class].filter(Boolean).join(' ');
+  const cls = ['card', isRed(c) && !jokerB ? 'red' : 'black', c.joker === 'A' ? 'joker' : '', art ? 'face' : '', art === 1 ? 'ace' : '', attrs.class].filter(Boolean).join(' ');
   const label = jokerB ? 'Joker' : `${RANKS[c.r]} of ${SUIT_NAME[c.s]}${c.joker === 'A' ? ', joker' : ''}`;
   let face = [h('b', {}, RANKS[c.r]), h('i', {}, SUIT[c.s])];
   if (art) {

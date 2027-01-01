@@ -1,18 +1,22 @@
-// The four aces: a large suit emblem with its own pale dragon winding over it. Original artwork for this app.
-// The surrounding SVG supplies the gradient "c" in the suit's colour.
-const INK = '#1b1a1e';
-const GREY = '#a9a5a1';
-const PALE = '#eceae7';
-const W = '#ffffff';
+// The four aces: a dragon coiled into the shape of its suit, drawn as pale engraving on a dark card, with a ruled
+// frame and corner scrollwork. Original artwork for this app.
+const BG = '#0c0f18';
 
-const n = (v) => +v.toFixed(1);
+// Engraving inks, darkest to lightest: warm pewter for the black suits, copper red for the red ones.
+const INKS = {
+  black: { deep: '#1d1b19', mid: '#5d5644', line: '#b4a785', light: '#ecdfbb' },
+  red: { deep: '#240a10', mid: '#7c2531', line: '#e0666c', light: '#ffc0b4' },
+};
+
+const n = (v) => +v.toFixed(2);
 const pt = ([x, y]) => `${n(x)} ${n(y)}`;
 const add = (p, d, k) => [p[0] + d[0] * k, p[1] + d[1] * k];
+const steps = (count, from = 0, to = 1) => Array.from({ length: count }, (_, i) => from + ((to - from) * i) / (count - 1));
 
 // A spine is a start point followed by three points per cubic segment. at(t) gives the point, direction and normal.
 function spine([start, ...rest]) {
   const segs = Array.from({ length: rest.length / 3 }, (_, i) => rest.slice(i * 3, i * 3 + 3));
-  const at = (t) => {
+  return (t) => {
     const i = Math.min(segs.length - 1, Math.floor(t * segs.length));
     const u = t * segs.length - i;
     const p = [i ? segs[i - 1][2] : start, ...segs[i]];
@@ -23,137 +27,157 @@ function spine([start, ...rest]) {
     const dir = [d[0] / len, d[1] / len];
     return { pos, dir, nor: [-dir[1], dir[0]] };
   };
-  return at;
 }
 
-const steps = (count, from = 0, to = 1) => Array.from({ length: count }, (_, i) => from + ((to - from) * i) / (count - 1));
-
-// The body: a ribbon that thickens from tail to neck, with a crest on one side, a ringed belly on the other
-// and a row of diamond scales down the middle.
-function body(points, width, side = 1) {
+// The body: a tapering coil covered tail to neck in overlapping scales, with belly plates on the inside of the coil
+// and a ridge of curved spines on the outside.
+function body(points, width, ink) {
   const at = spine(points);
-  const half = (t) => 0.8 + (width / 2) * Math.min(1, t * 1.6) ** 0.8;
-  const edge = (k, t) => {
-    const { pos, nor } = at(t);
-    return add(pos, nor, k * half(t));
-  };
+  const half = (t) => 0.5 + (width / 2) * Math.min(1, t * 1.8) ** 0.75;
+  const edge = (k, t) => add(at(t).pos, at(t).nor, k * half(t));
   const line = (k, ts) => ts.map((t) => pt(edge(k, t))).join('L');
-  const ts = steps(70);
+  const ts = steps(110);
+  // which side faces out: the one further from the middle of the card
+  const far = (k) => steps(12, 0.1, 0.8).reduce((s, t) => s + Math.hypot(edge(k, t)[0] - 46, edge(k, t)[1] - 66), 0);
+  const out = far(1) > far(-1) ? 1 : -1;
 
-  const crest = steps(17, 0.1, 0.9)
+  const ridge = steps(34, 0.06, 0.96)
     .map((t) => {
       const { pos, dir, nor } = at(t);
-      const base = add(pos, nor, side * half(t) * 0.8);
-      const tip = add(add(base, nor, side * half(t) * 1.15), dir, -half(t) * 1.1);
-      return `M${pt(add(base, dir, -2.6))}Q${pt(add(base, nor, side * half(t)))} ${pt(tip)}Q${pt(add(base, nor, side * 1.5))} ${pt(add(base, dir, 2.8))}Z`;
-    })
-    .join('');
-  const rings = steps(30, 0.08, 0.97)
-    .map((t) => `M${pt(edge(-side * 0.98, t))}L${pt(edge(-side * 0.3, t + 0.012))}`)
-    .join('');
-  const scales = steps(11, 0.16, 0.9)
-    .map((t) => {
-      const { pos, dir, nor } = at(t);
-      const c = add(pos, nor, side * half(t) * 0.22);
-      const r = half(t) * 0.5;
-      return `M${pt(add(c, dir, r * 1.35))}L${pt(add(c, nor, r * 0.85))}L${pt(add(c, dir, -r * 1.35))}L${pt(add(c, nor, -r * 0.85))}Z`;
+      const base = add(pos, nor, out * half(t) * 0.85);
+      const tip = add(add(base, nor, out * half(t) * 0.75), dir, -half(t) * 0.8);
+      return `M${pt(add(base, dir, -1.3))}Q${pt(add(base, nor, out * half(t) * 0.7))} ${pt(tip)}Q${pt(add(base, nor, out * 0.8))} ${pt(add(base, dir, 1.4))}Z`;
     })
     .join('');
 
-  // tail plume: three long curling locks
-  const tail = at(0);
-  const plume = [-1, 0, 1]
-    .map((k) => {
-      const end = add(add(tail.pos, tail.dir, -15 + Math.abs(k) * 4), tail.nor, k * 9);
-      const mid = add(add(tail.pos, tail.dir, -6), tail.nor, k * 10);
-      return `<path d="M${pt(add(tail.pos, tail.dir, 5))}Q${pt(mid)} ${pt(end)}Q${pt(add(tail.pos, tail.dir, -4))} ${pt(add(tail.pos, tail.dir, 5))}Z" fill="${k ? PALE : 'url(#c)'}" stroke="${INK}" stroke-width=".6"/>`;
-    })
+  let scales = '';
+  const count = 58;
+  for (let i = 0; i < count; i++) {
+    const t = 0.02 + (0.96 * i) / (count - 1);
+    const { pos, dir, nor } = at(t);
+    const h = half(t);
+    const across = i % 2 ? [-0.3, 0.12, 0.54] : [-0.5, -0.08, 0.33, 0.75];
+    for (const a of across) {
+      const k = a * out;
+      const c = add(pos, nor, k * h);
+      const r = h * 0.24;
+      const fill = a > 0.45 ? ink.deep : a < -0.2 ? ink.line : ink.mid;
+      scales += `<path d="M${pt(add(c, nor, r))}Q${pt(add(add(c, dir, -r * 2.1), nor, r * 0.7))} ${pt(add(c, dir, -r * 1.7))}Q${pt(add(add(c, dir, -r * 2.1), nor, -r * 0.7))} ${pt(add(c, nor, -r))}Z" fill="${fill}" stroke="${ink.light}" stroke-width=".28"/>`;
+    }
+  }
+  const belly = steps(52, 0.05, 0.98)
+    .map((t) => `M${pt(edge(-out, t))}Q${pt(add(edge(-out * 0.75, t), at(t).dir, 1.2))} ${pt(edge(-out * 0.52, t))}`)
     .join('');
 
-  return `${plume}<path d="${crest}" fill="${GREY}"/>
-<path d="M${line(1, ts)}L${line(-1, [...ts].reverse())}Z" fill="url(#s)" stroke="${INK}" stroke-width=".9" stroke-linejoin="round"/>
-<path d="M${line(-side, ts)}L${line(-side * 0.3, [...ts].reverse())}Z" fill="${W}"/>
-<path d="${rings}" stroke="${GREY}" stroke-width=".8"/>
-<path d="${scales}" fill="url(#c)"/>`;
+  return `<path d="${ridge}" fill="${ink.line}" stroke="${BG}" stroke-width=".35"/>
+<path d="M${line(1, ts)}L${line(-1, [...ts].reverse())}Z" fill="${ink.mid}" stroke="${BG}" stroke-width="2.2"/>
+<path d="M${line(-out, ts)}L${line(-out * 0.52, [...ts].reverse())}Z" fill="${ink.light}"/>
+<path d="${belly}" stroke="${ink.deep}" stroke-width=".45" fill="none"/>
+${scales}
+<path d="M${line(1, ts)}M${line(-1, ts)}" stroke="${ink.light}" stroke-width=".55" fill="none"/>`;
 }
 
-// A leg with three hooked claws, growing from the body.
-const leg = (x, y, turn, flip = 1) => `<g transform="translate(${x} ${y}) rotate(${turn}) scale(${flip} 1)">
-<path d="M0-4C6-4 10 0 14 5L10 8C7 4 4 3 0 4Z" fill="url(#s)" stroke="${INK}" stroke-width=".8"/>
-<path d="M10 5C15 3 19 5 20 9C17 7 15 8 13 9C17 10 18 13 17 16C15 12 12 11 10 11C11 13 10 16 7 17C9 13 8 10 9 7Z" fill="${INK}"/></g>`;
+// A folded wing: ribs fanning from a shoulder, with scalloped membrane and fine hatching between them.
+function wing([sx, sy], tips, ink) {
+  let out = '';
+  for (let i = 0; i < tips.length - 1; i++) {
+    const a = tips[i];
+    const b = tips[i + 1];
+    const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    const sag = [mid[0] + (sx - mid[0]) * 0.22, mid[1] + (sy - mid[1]) * 0.22];
+    out += `<path d="M${sx} ${sy}L${pt(a)}Q${pt(sag)} ${pt(b)}Z" fill="${i % 2 ? ink.mid : ink.deep}" stroke="${ink.line}" stroke-width=".5"/>`;
+    for (const u of [0.25, 0.5, 0.75]) {
+      const e = [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u];
+      out += `<path d="M${pt([sx + (e[0] - sx) * 0.3, sy + (e[1] - sy) * 0.3])}L${pt([sx + (e[0] - sx) * 0.82, sy + (e[1] - sy) * 0.82])}" stroke="${ink.line}" stroke-width=".25"/>`;
+    }
+  }
+  return out + tips.map((t) => `<path d="M${sx} ${sy}Q${pt([(sx + t[0]) / 2, (sy + t[1]) / 2 - 3])} ${pt(t)}" stroke="${ink.light}" stroke-width=".9" fill="none" stroke-linecap="round"/>`).join('');
+}
 
-// The head in profile, drawn facing right with its neck at 0,0. flip = -1 turns it to face left.
-// A long hooked snout, a heavy brow over a slit eye, swept-back horns and open jaws full of fangs.
-const head = (x, y, turn, { flip = 1, antlers = false } = {}) => {
-  const horns = antlers
-    ? `<path d="M4-10C-3-17-12-19-25-17C-15-22-4-20 9-12ZM-7-18C-11-23-16-25-22-26C-14-28-7-25-3-19ZM11-11C6-19-2-25-13-29C-1-29 9-22 15-11Z" fill="${INK}" stroke="${W}" stroke-width=".5"/>`
-    : `<path d="M3-10C-6-19-17-21-30-16C-19-25-4-22 9-12ZM11-12C5-23-6-29-20-30C-6-36 9-27 16-11Z" fill="${INK}" stroke="${W}" stroke-width=".6"/>`;
-  return `<g transform="translate(${x} ${y}) rotate(${turn}) scale(${flip * 1.12} 1.12)">
-<path d="M5-8C-5-13-14-8-27-12L-16-5L-29-2L-15 0L-25 7L-11 5L-19 15L-4 9L-7 17L6 9Z" fill="url(#c)" stroke="${W}" stroke-width=".7" stroke-linejoin="round"/>
-${horns}
-<path d="M3 2L34-3L29 13L9 10Z" fill="#6d0a1c"/>
-<path d="M-3 4L9 8C15 10 22 11 31 9L33 7L31 13C24 18 12 18 4 14L-4 10Z" fill="url(#s)" stroke="${INK}" stroke-width=".9" stroke-linejoin="round"/>
-<path d="M12 9C18 6 22 8 28 5L35 3M28 5L33 8" stroke="#e0203c" stroke-width="1.100" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M13 10.500l2.500-5l1.500 5.500M21 11l3-6.500l1 6.500M27 10l4-7v6.500" fill="${W}" stroke="${INK}" stroke-width=".5" stroke-linejoin="round"/>
-<path d="M-5-7C-1-13 7-15 13-12L19-9C24-8 28-9 32-11C37-11 40-6 38 1C37-3 35-4 33-3C27-1 20 0 13 2L6 4L-4 6Z" fill="url(#s)" stroke="${INK}" stroke-width=".9" stroke-linejoin="round"/>
-<path d="M33-1.500C32 3 31 6 28 8C29 4 29 2 28.500-.5ZM23 0C22.500 3 21.500 5 19.500 6C20 4 19.500 2 19 .8ZM16 1.400L14 5.500L12 2.300Z" fill="${W}" stroke="${INK}" stroke-width=".5" stroke-linejoin="round"/>
-<path d="M7-4.500L18-4.800C16-1.500 11-1 7-4.500Z" fill="${W}" stroke="${INK}" stroke-width=".6"/><path d="M13-5.200L12.300-1.800" stroke="${INK}" stroke-width="1.300" stroke-linecap="round"/>
-<path d="M-1-12C6-11 13-8 21-4C14-4.500 8-5.500 3-7Z" fill="${INK}"/>
-<path d="M31-8l4 1M20-6.500L29-7M1 1C5 0 8 1 11 0" stroke="${INK}" stroke-width=".8" fill="none" stroke-linecap="round"/>
-<path d="M34-1C40 6 37 15 29 19" stroke="${INK}" stroke-width=".9" fill="none" stroke-linecap="round"/></g>`;
+// Each dragon wears its own crown: antlers, long swept blades, curled ram horns, or a fan of short spikes.
+const HORNS = {
+  H: (ink) => `<path d="M3-9C-5-18-14-20-27-18M-9-18L-13-29M-17-19L-26-27M10-11C8-22 1-30-9-34M4-24L9-34M-3-31L-5-39" stroke="${BG}" stroke-width="4.200" fill="none" stroke-linecap="round"/>
+<path d="M3-9C-5-18-14-20-27-18M-9-18L-13-29M-17-19L-26-27M10-11C8-22 1-30-9-34M4-24L9-34M-3-31L-5-39" stroke="${ink.light}" stroke-width="2.200" fill="none" stroke-linecap="round"/>`,
+  S: (ink, edge) => `<path d="M3-10C-6-18-16-20-30-18C-18-26-3-22 9-12ZM10-12C4-22 5-29-6-34C8-33 15-24 17-11ZM1-8C-7-12-15-11-22-8C-14-16-2-15 5-11Z" fill="${ink.line}" ${edge}/>
+<path d="M3-12C-5-18-14-21-24-19M12-14C8-22 6-28 0-31" stroke="${ink.deep}" stroke-width=".45" fill="none"/>`,
+  D: (ink, edge) => `<path d="M-2-6L-26-22L-6-13L-18-31L1-15L-4-36L9-15L12-33L16-11Z" fill="${ink.line}" ${edge}/>
+<path d="M0-9L-20-20M2-12L-14-27M5-13L-2-31M10-13L11-28" stroke="${ink.deep}" stroke-width=".5"/>`,
+  C: (ink, edge) => `<path d="M14-11C14-27-2-35-14-28C-25-21-23-5-11-5C-3-5-1-14-7-16C-11-17-14-13-11-11C-17-11-18-21-10-24C-1-28 5-19 4-9Z" fill="${ink.line}" ${edge}/>
+<path d="M10-19l-6 3M5-26l-4 5M-3-30l-1 6M-12-28l3 5M-19-21l6 2M-19-12l6-2" stroke="${ink.deep}" stroke-width=".7" stroke-linecap="round"/>`,
 };
 
-const emblem = (d) => `<g transform="translate(56 68) scale(34 46)"><path d="${d}" fill="url(#c)"/><path d="${d}" transform="scale(.9)" fill="none" stroke="${W}" stroke-width=".018"/></g>`;
+// The head in profile, facing right, neck at 0,0: crown of horns, frilled jaw, heavy brow, slit eye, open fanged jaws.
+const head = (x, y, turn, scale, ink, suit) => {
+  const edge = `stroke="${BG}" stroke-width=".9" stroke-linejoin="round"`;
+  return `<g transform="translate(${x} ${y}) rotate(${turn}) scale(${scale})">
+<path d="M4-9C-4-14-12-11-24-16L-16-8L-28-7L-16-2L-27 4L-13 4L-20 12L-7 9L-10 18L3 10Z" fill="${ink.mid}" ${edge}/>
+<path d="M2-7L-22-14M0-3L-25-6M0 2L-24 3M1 6L-16 11M3 8L-8 16" stroke="${ink.light}" stroke-width=".4"/>
+${HORNS[suit](ink, edge)}
+<path d="M3 2L34-3L29 13L9 10Z" fill="${BG}"/>
+<path d="M-3 4L9 8C15 10 22 11 31 9L34 6L31 13C24 18 12 19 4 15L-4 10Z" fill="url(#h)" ${edge}/>
+<path d="M4 15L2 20L8 16.500L9 22L13 17L17 20L18 16" fill="${ink.mid}" ${edge}/>
+<path d="M12 9C18 5 22 8 28 5L35 2M28 5L34 8" stroke="${ink.light}" stroke-width=".8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M13 10.500l2.500-5.500l1.500 6M19 11l2-4l1 4M23 11l3-7l1 7M29 9.500l3-6v6" fill="${ink.light}" stroke="${BG}" stroke-width=".4"/>
+<path d="M-5-7C-1-13 7-15 13-12L19-9C24-8 28-9 32-11C37-11 40-6 38 1C37-3 35-4 33-3C27-1 20 0 13 2L6 4L-4 6Z" fill="url(#h)" ${edge}/>
+<path d="${[[-1, -4], [3, -2], [-1, 1], [3, 3], [7, 0], [11, -1.500], [1, -7], [19, -3], [23, -4], [27, -5], [2, 9], [6, 11], [10, 12.500], [15, 13.500], [20, 13], [25, 11.500], [16, -9], [21, -8], [26, -7.500]].map(([a, b]) => `M${a} ${b - 1.800}q2.600 1.800 0 3.600`).join('')}" stroke="${ink.deep}" stroke-width=".5" fill="none"/>
+<path d="M-4-6C0-12 7-13.500 13-11M20-8C25-7 29-9 33-10M-2 5L9 9M10 10C18 13 25 12 31 10" stroke="${ink.light}" stroke-width=".6" fill="none" stroke-linecap="round"/>
+<path d="M33-1.500C32 3 31 7 27.500 9C29 5 29 2 28.500-.5ZM23 0C22.500 3 21.500 6 19.500 7C20 4 19.500 2 19 .8ZM15 1.500L13.500 5L11.500 2.500Z" fill="${ink.light}" stroke="${BG}" stroke-width=".4"/>
+<path d="M7-4.500L18-5C16-1 11-.5 7-4.500Z" fill="${ink.light}" stroke="${BG}" stroke-width=".7"/><path d="M13-5.300L12.400-1.500" stroke="${BG}" stroke-width="1.300" stroke-linecap="round"/>
+<path d="M-2-13C6-12 14-9 22-4C14-5 8-6 3-7Z" fill="${ink.light}" ${edge}/>
+<path d="M22-7.500l3-3.500l1 3.500l3.500-3l.5 3M34-9l3-4l0 5" fill="${ink.line}" stroke="${BG}" stroke-width=".4"/>
+<path d="M33-7q2.500 0 3 2.500M19-5.500l9-1M-1 1C4-1 8 1 11 0M0-3l4 .5M21-2.500l4-.5M25-3.500l4-1" stroke="${ink.deep}" stroke-width=".65" fill="none" stroke-linecap="round"/>
+<path d="M34 0C41 5 39 15 30 20M27 12C28 20 22 25 14 26" stroke="${ink.light}" stroke-width=".55" fill="none" stroke-linecap="round"/></g>`;
+};
 
-const blossom = (x, y, r, fill) =>
-  [0, 72, 144, 216, 288].map((a) => `<circle cx="${n(x + r * Math.cos((a * Math.PI) / 180))}" cy="${n(y + r * Math.sin((a * Math.PI) / 180))}" r="${n(r * 0.7)}" fill="${fill}"/>`).join('') +
-  `<circle cx="${x}" cy="${y}" r="${n(r * 0.45)}" fill="${W}"/>`;
+// Scrollwork for a corner, drawn for the top right and turned for the others.
+const flourish = (turn, ink) =>
+  `<g transform="${turn}"><path d="M62 7H85V30C83 25 78 25 78 29C78 32 82 32 82 29.500M85 22C80 22 77 19 78 15C79 11 84 12 83 16C82.500 18 80 17.500 80.500 15.500M62 7C67 9 67 14 71 15C75 16 77 13 75 10.500C73 9 71 11 72.500 12.500M71 15C70 19 73 22 76 21" stroke="${ink.line}" stroke-width=".8" fill="none" stroke-linecap="round"/>
+<path d="M85 7C79 7 74 9 73 7.500C77 12 80 10 81 12C82 15 80 19 85 26C83 19 85 13 85 7Z" fill="${ink.mid}" stroke="${ink.line}" stroke-width=".4"/></g>`;
 
-const cloud = (x, y, k = 1) => `<path transform="translate(${x} ${y}) scale(${k} ${Math.abs(k)})" d="M0 10C3 2 12 2 14 7C16-2 30-2 30 8C36 4 42 8 40 14C34 11 30 13 28 16C22 12 16 13 14 17C10 12 5 12 0 10Z" fill="${PALE}" stroke="${GREY}" stroke-width=".7"/>`;
+const frame = (ink) => `<rect x="4" y="4" width="84" height="124" fill="none" stroke="${ink.mid}" stroke-width="1.2"/><rect x="7" y="7" width="78" height="118" fill="none" stroke="${ink.mid}" stroke-width=".4"/>
+${flourish('', ink)}${flourish('translate(92 132) scale(-1 -1)', ink)}${flourish('translate(0 132) scale(1 -1)', ink)}`;
 
+// The filigree foot under each suit, where the spade and club have their stems.
+const foot = (ink) => `<path d="M46 100C47 108 51 112 58 117C63 120 65 121 66 123H26C27 121 29 120 34 117C41 112 45 108 46 100Z" fill="${ink.mid}" stroke="${ink.line}" stroke-width=".7"/>
+<path d="M46 104C46 110 38 112 38 117C38 120 42 120 42 117.500M46 104C46 110 54 112 54 117C54 120 50 120 50 117.500M31 121C33 117 37 118 36 121M61 121C59 117 55 118 56 121" stroke="${ink.light}" stroke-width=".6" fill="none" stroke-linecap="round"/>
+<path d="M46 113l3 4.500l-3 4.500l-3-4.500Z" fill="${ink.light}"/>`;
+
+// Each coil runs along the inside of its suit outline, in suit units (-1..1), then turns in towards the head.
 const DRAGONS = {
-  // Hearts: a wingless serpent with antlers, looping through the heart.
-  H: () => `${cloud(2, 112)}${blossom(86, 118, 3, 'url(#c)')}${blossom(78, 126, 2, GREY)}${blossom(14, 66, 2.400, 'url(#c)')}
-${body([[22, 118], [36, 138], [82, 130], [80, 108], [78, 86], [28, 100], [28, 76], [28, 54], [80, 74], [76, 50], [74, 38], [62, 32], [52, 36]], 17, 1)}
-${leg(66, 97, -40)}${leg(35, 66, 150)}
-${head(52, 36, 8, { flip: -1, antlers: true })}
-<circle cx="19" cy="97" r="6" fill="${W}" stroke="${GREY}" stroke-width="1"/><circle cx="19" cy="97" r="3" fill="url(#c)"/>`,
-
-  // Spades: wings spread wide behind a rearing neck.
-  S: () => {
-    const wing = `<path d="M52 72C44 50 30 40 4 38C12 44 15 50 13 57C21 55 25 59 24 66C32 63 37 68 37 76C43 73 49 76 51 84Z" fill="url(#s)" stroke="${INK}" stroke-width=".9" stroke-linejoin="round"/>
-<path d="M50 74C42 58 30 48 14 44C24 52 28 56 24 66C34 62 40 68 37 76C43 73 47 75 51 80Z" fill="url(#c)"/>
-<path d="M52 72C44 50 30 40 4 38M48 62L13 57M50 68L24 66M51 74L37 76" stroke="${INK}" stroke-width="1.100" fill="none" stroke-linecap="round"/><path d="M4 38l-1-6l6 5Z" fill="${INK}"/>`;
-    const wings = `<g transform="translate(14.500 24) scale(.76)">${wing}<g transform="translate(104 0) scale(-1 1)">${wing}</g></g>`;
-    return [wings, `${blossom(13, 106, 2.400, GREY)}${blossom(84, 118, 2.800, 'url(#c)')}
-${body([[16, 110], [12, 138], [58, 136], [62, 112], [66, 92], [44, 90], [52, 72], [60, 56], [74, 46], [62, 32]], 18, -1)}
-${leg(52, 100, 120)}${leg(60, 98, 60)}
-${head(62, 32, -12, { flip: -1 })}`];
+  H: {
+    coil: [[0, 0.98], [-0.55, 0.6], [-0.86, 0.2], [-0.86, -0.34], [-0.86, -0.88], [-0.16, -0.94], [0, -0.52], [0.16, -0.94], [0.86, -0.88], [0.86, -0.34], [0.86, 0.14], [0.54, 0.44], [0.14, 0.44], [-0.3, 0.44], [-0.5, 0.06], [-0.3, -0.18]],
+    wing: [[-0.1, -0.3], [[0.95, -0.55], [0.9, -0.05], [0.62, 0.35], [0.28, 0.65], [0, 0.95]]],
+    head: [-0.3, -0.18, -8],
   },
-
-  // Diamonds: rearing out of curling flames.
-  D: () => {
-    const flame = (x, y, k, fill) => `<path transform="translate(${x} ${y}) scale(${k} ${Math.abs(k)})" d="M0 0C-14-6-16-22-6-32C-8-24-4-20 0-20C-6-30 0-42 12-46C6-38 8-32 14-28C22-22 22-8 12-2C16-10 12-14 8-14C12-6 6 0 0 0Z" fill="${fill}" stroke="${W}" stroke-width=".8"/>`;
-    return `${flame(20, 126, 1.1, 'url(#c)')}${flame(76, 130, -1, GREY)}${flame(22, 130, 0.7, PALE)}
-${body([[80, 120], [60, 140], [28, 118], [48, 100], [70, 82], [92, 72], [80, 52], [72, 36], [52, 30], [48, 44]], 19, 1)}
-${leg(46, 104, 130)}${leg(82, 68, 20)}
-${head(48, 44, 20, { flip: -1 })}
-${flame(24, 68, 0.55, GREY)}${flame(20, 72, 0.38, 'url(#c)')}`;
+  S: {
+    coil: [[0.02, 0.62], [-0.3, 0.86], [-0.86, 0.72], [-0.86, 0.26], [-0.86, -0.22], [-0.24, -0.46], [0, -0.92], [0.22, -0.48], [0.86, -0.18], [0.86, 0.28], [0.86, 0.72], [0.36, 0.84], [0.04, 0.48], [-0.24, 0.24], [-0.46, 0.2], [-0.38, -0.08]],
+    wing: [[-0.15, -0.15], [[-0.98, 0.1], [-0.92, 0.48], [-0.62, 0.74], [-0.25, 0.72], [0, 0.45]]],
+    head: [-0.38, -0.08, -14],
   },
-
-  // Clubs: coiled round a pearl, looking back at it.
-  C: () => `${cloud(52, 6, 0.9)}${cloud(40, 116, -0.9)}${blossom(84, 120, 2.600, 'url(#c)')}
-${body([[44, 82], [40, 100], [70, 108], [76, 86], [84, 60], [54, 40], [32, 54], [6, 72], [16, 116], [48, 122], [76, 128], [94, 104], [82, 74], [76, 58], [68, 50], [56, 52]], 15, 1)}
-${leg(22, 104, 110)}${leg(83, 104, 10)}
-${head(56, 52, 28, { flip: -1 })}
-<circle cx="55" cy="84" r="9" fill="${W}" stroke="${INK}" stroke-width=".9"/><path d="M50 84a5 5 0 1 0 5-5a3.500 3.500 0 1 0 0 7" stroke="url(#c)" stroke-width="1.800" fill="none" stroke-linecap="round"/>`,
+  D: {
+    coil: [[0.05, 1.02], [-0.25, 0.62], [-0.52, 0.3], [-0.78, 0], [-0.52, -0.3], [-0.24, -0.62], [0, -0.96], [0.24, -0.62], [0.52, -0.3], [0.78, 0], [0.54, 0.28], [0.28, 0.56], [0.02, 0.5], [-0.3, 0.42], [-0.44, 0.14], [-0.34, -0.1]],
+    wing: [[-0.1, -0.2], [[0.75, 0], [0.5, 0.35], [0.24, 0.66], [0, 0.98], [-0.35, 0.45]]],
+    head: [-0.34, -0.1, -10],
+  },
+  C: {
+    coil: [[0.08, 0.7], [-0.25, 0.36], [-0.86, 0.72], [-0.78, 0.18], [-0.72, -0.14], [-0.3, -0.06], [-0.3, -0.36], [-0.5, -0.66], [-0.28, -0.92], [0, -0.9], [0.4, -0.9], [0.56, -0.52], [0.3, -0.3], [0.5, -0.12], [0.86, -0.1], [0.78, 0.28], [0.7, 0.68], [0.26, 0.6], [0.06, 0.32], [-0.14, 0.1], [-0.4, 0.14], [-0.36, -0.06]],
+    wing: [[0, 0], [[-0.9, 0.1], [-0.6, 0.5], [-0.15, 0.55], [0.15, 0.92], [0.45, 0.5], [0.9, 0.2]]],
+    head: [-0.36, -0.06, -16],
+  },
 };
 
-// Each dragon is mirrored and drawn a little smaller, which keeps its head clear of the rank in the top-left corner.
-// A dragon may return [behind, dragon]; the first part (wings) is not mirrored.
+const map = ([u, v]) => [46 + u * 33, 62 + v * 43];
+
 export const dragonAce = (suit, shape) => {
-  const art = DRAGONS[suit]();
-  const [behind, dragon] = Array.isArray(art) ? art : ['', art];
-  return `<defs><linearGradient id="s" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${W}"/><stop offset="1" stop-color="#c9c5c1"/></linearGradient></defs>
-${emblem(shape)}${behind}<g transform="translate(98 6.800) scale(-.9 .9)">${dragon}</g>`;
+  const ink = suit === 'H' || suit === 'D' ? INKS.red : INKS.black;
+  const d = DRAGONS[suit];
+  const [hu, hv, turn] = d.head;
+  const [hx, hy] = map([hu, hv]);
+  return `<defs><linearGradient id="h" x1="0" y1="0" x2=".3" y2="1"><stop offset="0" stop-color="${ink.light}"/><stop offset=".55" stop-color="${ink.line}"/><stop offset="1" stop-color="${ink.mid}"/></linearGradient></defs>
+<rect width="92" height="132" fill="${BG}"/>${frame(ink)}
+<path d="${shape}" transform="translate(46 62) scale(40 50)" fill="${ink.deep}" stroke="${ink.line}" stroke-width=".018"/>
+${suit === 'H' || suit === 'D' ? '' : foot(ink)}
+${wing(map(d.wing[0]), d.wing[1].map(map), ink)}
+${body(d.coil.map(map), 17, ink)}
+${head(hx, hy, turn, 0.82, ink, suit)}`;
 };
