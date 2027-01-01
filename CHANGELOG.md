@@ -4,6 +4,7 @@ Add a line under "Not deployed yet" with every change. After a deploy, move thos
 
 ## Not deployed yet
 
+- Leave button on a game row clears the row even when the server says the player has no seat there ("Not a player") or the game is gone, so leftover rows can be removed.
 - Streamlined home screen for new and returning players: the "My turn" and "Waiting on others" lists come first, then "Start a game" (open by itself when you have no games), "Join a game", "How to play", and the optional sign-in panel last. The turn-alerts card now appears only once you have a game.
 - Account page (`#/account`, opened from "Your account" on the home screen when signed in): games played and won, average points per hand, hands played, and the five opponents you play with most, from the game logs (`/api/me/stats`, `src/stats.js`). Sign out moved here from the home screen, and "Clear cache" signs out, forgets the name and the device's game list (app password kept), clears the browser's cache storage and reloads; device-only games may be lost. Privacy policy updated to mention the stats.
 - Leave a game from the home screen: each game row has a small "x" button (Leave game), and a confirm warns that you will need to be reinvited to rejoin. Before the match starts the seat is freed, so a new invite can fill it. A signed-in account drops the game, and a sign-in on another device does not bring it back; a new invite clears that. Leaving mid-match: the leaver's cards go back into the deck and the others play on; a new joiner sits out until the next hand.

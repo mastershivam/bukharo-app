@@ -617,8 +617,12 @@ async function leaveFromHome(code, started) {
     ? 'Are you sure you want to leave this game? Your cards go back into the deck and the others play on. You will need to be reinvited to rejoin.'
     : 'Are you sure you want to leave this game? You will need to be reinvited to rejoin it.';
   if (!confirm(warn)) return;
-  await api('POST', `/api/games/${code}/leave`, { name: S.name });
-  if (localStorage.getItem('bukharo.session')) await api('POST', '/api/me/games/remove', { code });
+  // A row that says "Not a player" has no seat left to free: the server refuses, and the row should still clear.
+  await api('POST', `/api/games/${code}/leave`, { name: S.name }).catch((e) => {
+    if (!/Not a player|Game not found/.test(e.message)) throw e;
+  });
+  // If this fails, the account may list the game again at the next sign-in; the row is still cleared here.
+  if (localStorage.getItem('bukharo.session')) await api('POST', '/api/me/games/remove', { code }).catch(() => {});
   S.games = S.games.filter((c) => c !== code);
   saveGames();
   S.homeJson = '';
