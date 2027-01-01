@@ -262,9 +262,12 @@ async function renderMe() {
   );
 }
 
-// Clears cached app files and reloads. Games, name and sign-in stay; push alerts are kept.
+// Clears cached app files, signs out, forgets the name and this device's game list, then reloads.
+// Games on a signed-in account come back on the next sign-in. Games only on this device are gone unless you have their invite link.
 async function clearCache() {
-  if (!confirm('Clear the app cache and reload? Your games and sign-in stay.')) return;
+  if (!confirm('Clear the cache and sign out on this device? This forgets your name and the games listed here. Games on your account come back when you sign in again. Games that were only on this device may be lost unless you have their invite links. Your app password is kept.')) return;
+  await api('POST', '/api/auth/logout').catch(() => {});
+  for (const key of Object.keys(localStorage)) if (key.startsWith('bukharo.') && key !== 'bukharo.password') localStorage.removeItem(key);
   for (const reg of (await navigator.serviceWorker?.getRegistrations()) ?? []) await reg.update().catch(() => {});
   for (const key of await caches.keys()) await caches.delete(key);
   sessionStorage.clear();
