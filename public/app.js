@@ -476,7 +476,8 @@ async function enableAlerts() {
 function renderNotify() {
   const supported = S.pushKey && 'PushManager' in window && 'Notification' in window && (!isIos() || standalone());
   const on = supported && alertsOn() && Notification.permission === 'granted';
-  $('notify').hidden = !supported || on || S.locked || sessionStorage.getItem('bukharo.later') === '1';
+  // Asks only once there is a game to be notified about.
+  $('notify').hidden = !supported || on || S.locked || !S.games.length || sessionStorage.getItem('bukharo.later') === '1';
   if ($('notify').hidden) return;
   const blocked = Notification.permission === 'denied';
   $('notify-text').textContent = blocked
@@ -1453,6 +1454,7 @@ function init() {
   $('passkey-new').onclick = run(passkeyCreate);
   syncAccount();
   $('install').open = isIos();
+  $('start-game').open = S.games.length === 0; // a first-time visitor starts here; returning players see their games first
   $('w-share').onclick = run(() => shareInvite(S.code));
   $('back').onclick = () => (location.hash = '#/');
   $('info').onclick = () => {

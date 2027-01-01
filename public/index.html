@@ -30,27 +30,19 @@
       <input id="name" maxlength="20" autocomplete="nickname">
     </label>
 
-    <details id="how-to" class="card-note">
-      <summary>How to play</summary>
-      <p><strong>Players:</strong> 2 to 6, each playing for themselves. Each player is dealt 13 cards. A further 13 face-down cards are the <strong>Bukharo</strong> (the extra pile). The rest is the stock.</p>
-      <p><strong>Your turn:</strong> draw one card from the stock, or take the whole discard pile (not both). Then you may lay down, add cards to your own groups on the table, or declare. End the turn by discarding one card. If you take a one-card pile, you may put that card straight back.</p>
-      <p><strong>Groups</strong> need 3 to 13 cards. A <em>set</em> is cards of the same rank (suits may repeat). A <em>run</em> is consecutive ranks of one suit; the ace works low (A-2-3) or high (Q-K-A), not both ends at once.</p>
-      <p><strong>First lay down</strong> must include at least two runs. Three identical cards (same rank and suit, from different decks) count as one of them.</p>
-      <p><strong>Keep one card:</strong> before anyone has declared, you can't discard your last card. Declare instead.</p>
-      <p><strong>Declaring</strong> (once per hand, after you draw): lay down every card but one, discard the last, and score +100. You then take the Bukharo as your 13-card hand and must lay down from it before ending your turn. Once someone has declared, everyone can lay down and add on their own turns.</p>
-      <p><strong>Finishing:</strong> empty your hand by discarding its last card for +100. That ends the hand.</p>
-      <p><strong>The hand ends</strong> when someone finishes, or when the stock runs out (no finish bonus).</p>
-      <p><strong>Scoring:</strong> cards on the table count their value (A, J, Q, K are 10; others their number). Cards left in hand are subtracted. A 13-card group adds 200; a group of 7 to 12 cards adds 100. Declaring and finishing add +100 each. The highest score wins the hand. If two players share the top score, nobody wins it.</p>
-      <p><strong>Match:</strong> 5 hands, dealt fresh, with the starter moving one seat each hand. The player with the most hands won takes the match. A tie for most hands means no match winner.</p>
-      <p><strong>Leaving:</strong> you can leave from the home screen at any time. Your cards, in hand and on the table, go back into the stock, and the others play on. Turns skip empty seats. A new player who joins mid-match sits out until the next hand. If only one player is left, the match ends and that player wins it.</p>
-      <p><strong>Optional rules</strong> (chosen when the game is invited; all off by default):</p>
-      <ul>
-        <li><strong>Jokers:</strong> the 2 of spades and 7 of diamonds are wild. Each shows its own face and value, marked as a joker. A group with one of them is not a pure sequence, so it does not count toward the two runs.</li>
-        <li><strong>Two jokers per deck:</strong> two extra JOKER cards per deck. Each can stand for any suit and rank, and counts 10 points. A run with one of them is still a pure sequence.</li>
-        <li><strong>Around the house:</strong> a run may wrap past the ace, for example K-A-2 or Q-K-A-2-3, up to 13 cards (a whole suit). A wrapped run is a pure sequence.</li>
-        <li><strong>Five pairs:</strong> lay down five pairs of identical cards in one turn, then discard one card and take the Bukharo. It scores +100 and ends no hand, and you don't need two runs for your first lay down. Later identical cards can join one of these pairs, but no other identical pairs can be laid down.</li>
-      </ul>
-    </details>
+    <h2 id="h-myturn" hidden>My turn</h2>
+    <ul id="myturn" class="games"></ul>
+    <h2 id="h-theirturn" hidden>Waiting on others</h2>
+    <ul id="theirturn" class="games"></ul>
+    <p id="nogames" class="muted">No games yet. Start one below.</p>
+
+    <div id="notify" class="card-note" hidden>
+      <p id="notify-text"></p>
+      <div class="row">
+        <button id="alerts" class="primary">Turn on</button>
+        <button id="later">Not now</button>
+      </div>
+    </div>
 
     <details id="start-game" class="card-note accordion">
       <summary>Start a game</summary>
@@ -83,19 +75,27 @@
     </div>
     </details>
 
-    <h2 id="h-myturn" hidden>My turn</h2>
-    <ul id="myturn" class="games"></ul>
-    <h2 id="h-theirturn" hidden>Waiting on others</h2>
-    <ul id="theirturn" class="games"></ul>
-    <p id="nogames" class="muted">No games yet. Start one above.</p>
-
-    <div id="notify" class="card-note" hidden>
-      <p id="notify-text"></p>
-      <div class="row">
-        <button id="alerts" class="primary">Turn on</button>
-        <button id="later">Not now</button>
-      </div>
-    </div>
+    <details id="how-to" class="card-note">
+      <summary>How to play</summary>
+      <p><strong>Players:</strong> 2 to 6, each playing for themselves. Each player is dealt 13 cards. A further 13 face-down cards are the <strong>Bukharo</strong> (the extra pile). The rest is the stock.</p>
+      <p><strong>Your turn:</strong> draw one card from the stock, or take the whole discard pile (not both). Then you may lay down, add cards to your own groups on the table, or declare. End the turn by discarding one card. If you take a one-card pile, you may put that card straight back.</p>
+      <p><strong>Groups</strong> need 3 to 13 cards. A <em>set</em> is cards of the same rank (suits may repeat). A <em>run</em> is consecutive ranks of one suit; the ace works low (A-2-3) or high (Q-K-A), not both ends at once.</p>
+      <p><strong>First lay down</strong> must include at least two runs. Three identical cards (same rank and suit, from different decks) count as one of them.</p>
+      <p><strong>Keep one card:</strong> before anyone has declared, you can't discard your last card. Declare instead.</p>
+      <p><strong>Declaring</strong> (once per hand, after you draw): lay down every card but one, discard the last, and score +100. You then take the Bukharo as your 13-card hand and must lay down from it before ending your turn. Once someone has declared, everyone can lay down and add on their own turns.</p>
+      <p><strong>Finishing:</strong> empty your hand by discarding its last card for +100. That ends the hand.</p>
+      <p><strong>The hand ends</strong> when someone finishes, or when the stock runs out (no finish bonus).</p>
+      <p><strong>Scoring:</strong> cards on the table count their value (A, J, Q, K are 10; others their number). Cards left in hand are subtracted. A 13-card group adds 200; a group of 7 to 12 cards adds 100. Declaring and finishing add +100 each. The highest score wins the hand. If two players share the top score, nobody wins it.</p>
+      <p><strong>Match:</strong> 5 hands, dealt fresh, with the starter moving one seat each hand. The player with the most hands won takes the match. A tie for most hands means no match winner.</p>
+      <p><strong>Leaving:</strong> you can leave from the home screen at any time. Your cards, in hand and on the table, go back into the stock, and the others play on. Turns skip empty seats. A new player who joins mid-match sits out until the next hand. If only one player is left, the match ends and that player wins it.</p>
+      <p><strong>Optional rules</strong> (chosen when the game is invited; all off by default):</p>
+      <ul>
+        <li><strong>Jokers:</strong> the 2 of spades and 7 of diamonds are wild. Each shows its own face and value, marked as a joker. A group with one of them is not a pure sequence, so it does not count toward the two runs.</li>
+        <li><strong>Two jokers per deck:</strong> two extra JOKER cards per deck. Each can stand for any suit and rank, and counts 10 points. A run with one of them is still a pure sequence.</li>
+        <li><strong>Around the house:</strong> a run may wrap past the ace, for example K-A-2 or Q-K-A-2-3, up to 13 cards (a whole suit). A wrapped run is a pure sequence.</li>
+        <li><strong>Five pairs:</strong> lay down five pairs of identical cards in one turn, then discard one card and take the Bukharo. It scores +100 and ends no hand, and you don't need two runs for your first lay down. Later identical cards can join one of these pairs, but no other identical pairs can be laid down.</li>
+      </ul>
+    </details>
 
     <section id="account" class="card-note">
       <div id="acct-out" hidden>
