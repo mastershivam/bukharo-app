@@ -1,6 +1,7 @@
 // Draws the A, J, Q, K and JK card artwork into public/art/. Original figures and dragons, made for this app.
 // Run after editing: node scripts/court-art.js
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { dragonAce } from './dragon-art.js';
 
 const W = '#ffffff';
 const SKIN = '#fbf1ea';
@@ -78,90 +79,28 @@ ${neck}<path d="M44 30C38 36 40 50 36 56C43 58 47 52 46 44ZM64 30C70 36 68 50 74
 <path d="M13 106H35M24 106V122" stroke="${HAIR}" stroke-width="3.200" stroke-linecap="round"/><circle cx="24" cy="124" r="3" fill="${HAIR}"/>
 ${hand(25, 114, 0)}`;
 
-// The joker: a classic two-headed jester in red, blue, yellow and black, with JOKER spelled down the side.
-const BLUE = '#1565b0';
-const YELLOW = '#f4c430';
-const INK = '#111111';
-const line = `stroke="${INK}" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"`;
-const bell = (x, y, r = 3) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${YELLOW}" ${line}/>`;
-
-const jesterHalf = `<path d="M19 72L73 60V54L62 50H32L19 58Z" fill="${BLUE}" ${line}/>
-<path d="M19 64L29 58L37 65L46 59L55 64L64 55L73 58" stroke="${YELLOW}" stroke-width="3" fill="none"/>
-<path d="M31 48L61 48L70 55L60 55L63 66L52 59L46 70L40 60L29 69L32 57L22 56Z" fill="${RED}" ${line}/>
-<path d="M36 49L46 61L56 49Z" fill="${YELLOW}" ${line}/>
-<path d="M36 31C34 24 28 22 23 26C21 28 21 30 22 33C25 27 30 30 34 36Z" fill="${RED}" ${line}/>
-<path d="M56 31C58 24 64 22 69 26C71 28 71 30 70 33C67 27 62 30 58 36Z" fill="${BLUE}" ${line}/>
-<path d="M36 31C35 18 39 10 50 8C55 8 58 10 59 13C52 12 52 20 56 31Z" fill="${YELLOW}" ${line}/>
-${bell(22, 34)}${bell(70, 34)}${bell(59, 13)}
-<path d="M36 35C36 30 40 28 46 28S56 30 56 35C56 45 51 52 46 52S36 45 36 35Z" fill="${W}" ${line}/>
-<path d="M34 29Q46 24 58 29L57 35Q46 30 35 35Z" fill="${RED}" ${line}/>
-<path d="M39 37.500Q41.500 35.500 44 37.500M48 37.500Q50.500 35.500 53 37.500M46 38V43.500H44" ${line} fill="none"/>
-<path d="M40 45Q46 47 52 45Q50 50 46 50S42 50 40 45Z" fill="${RED}" ${line}/>
-<path d="M27 70L30 50" stroke="${INK}" stroke-width="3.600" stroke-linecap="round"/><path d="M27 70L30 50" stroke="${YELLOW}" stroke-width="1.600" stroke-linecap="round"/>
-<path d="M27 46C23 44 22 41 23 38C26 40 29 41 31 44ZM33 46C36 44 38 41 36 38C35 41 32 42 30 44Z" fill="${BLUE}" ${line}/>
-<circle cx="30" cy="49" r="4.500" fill="${W}" ${line}/><path d="M28 48h1M31 48h1M28 51Q30 53 32 51" ${line} fill="none"/>
-<circle cx="28" cy="62" r="4.200" fill="${W}" ${line}/>`;
+// The joker: a jester in the same style as the court figures, with JOKER spelled down the side.
+const jester = () => `<path d="M58 12L69 48L104 50L76 72L87 108L58 88L29 108L40 72L12 50L47 48Z" fill="${PALE}"/>
+<path d="M54 59C68 60 78 70 81 90C83 106 88 120 92 132H20C27 118 27 100 31 84C35 70 43 61 54 59Z" fill="url(#c)"/>
+<path d="M54 59C68 60 78 70 81 90C83 106 88 120 92 132H56Z" fill="${HAIR}"/>
+${diamond(56, 84, 9, W)}${diamond(56, 102, 9, W)}${diamond(56, 120, 9, W)}${diamond(43, 93, 9, HAIR)}${diamond(43, 111, 9, HAIR)}${diamond(69, 93, 9, 'url(#c)')}${diamond(69, 111, 9, 'url(#c)')}
+${neck}${face}<circle cx="47.500" cy="46" r="2.600" fill="${RED}" opacity=".7"/><circle cx="61" cy="46" r="2.600" fill="${RED}" opacity=".7"/>
+<path d="M33 62L43 59L44 71L50 63L54 76L59 63L64 71L66 59L76 62L68 55L54 64L41 55Z" fill="${W}" stroke="${GREY}" stroke-width=".9" stroke-linejoin="round"/>
+<path d="M43 32C42 22 36 17 28 20C22 23 21 30 23 37C27 26 35 27 43 36Z" fill="url(#c)"/>
+<path d="M65 32C66 22 72 17 80 20C86 23 87 30 85 37C81 26 73 27 65 36Z" fill="${HAIR}"/>
+<path d="M43 32C41 18 47 7 60 5C68 4 74 8 75 14C66 10 61 17 65 32Z" fill="${PALE}" stroke="${GREY}" stroke-width=".9"/>
+<path d="M42 27Q54 20 66 27L65 34Q54 27 43 34Z" fill="${HAIR}"/>${diamond(54, 27, 3.200, W)}
+<circle cx="23" cy="39" r="3.200" fill="${HAIR}"/><circle cx="85" cy="39" r="3.200" fill="url(#c)"/><circle cx="75" cy="16" r="3.200" fill="url(#c)"/>
+<path d="M34 130L27 72" stroke="${HAIR}" stroke-width="2.200" stroke-linecap="round"/>
+<path d="M27 66C20 66 16 61 17 55C20 59 23 60 26 59ZM29 65C34 63 39 59 38 53C36 58 32 59 29 59Z" fill="url(#c)"/><circle cx="17" cy="55" r="1.700" fill="${HAIR}"/><circle cx="38" cy="53" r="1.700" fill="${HAIR}"/>
+<circle cx="27.500" cy="66" r="6.500" fill="${SKIN}" stroke="${SKIN_SHADE}" stroke-width=".8"/><path d="M24.500 64.500h2M29 64.500h2M24.500 68Q27.500 71 30.500 68" stroke="${HAIR}" stroke-width=".9" fill="none" stroke-linecap="round"/>
+<path d="M21 72L25 78L28 72L31 78L34 71Z" fill="${W}" stroke="${GREY}" stroke-width=".7"/>
+${hand(32, 106, -15)}`;
 
 const word = [...'JOKER']
-  .map((ch, i) => `<text x="9" y="${22 + i * 18}" font-family="Georgia, 'Times New Roman', serif" font-size="18" font-weight="700" text-anchor="middle" fill="${INK}">${ch}</text>`)
+  .map((ch, i) => `<text x="10" y="${20 + i * 17}" font-family="Georgia, 'Times New Roman', serif" font-size="17" font-weight="700" text-anchor="middle" fill="${HAIR}">${ch}</text>`)
   .join('');
-
-// Bottom half and second word are the top turned upside down, as on a printed card.
-const turned = (body) => `${body}<g transform="rotate(180 46 66)">${body}</g>`;
-const joker = () => `<rect width="92" height="132" fill="${W}"/>${turned(jesterHalf)}
-<path d="M19 72L73 60" ${line}/><rect x="19" y="6" width="54" height="120" fill="none" stroke="${INK}" stroke-width="1.200"/>${turned(word)}`;
-
-// The aces: four different dragons, one per suit, in the suit's colour.
-const eye = (x, y) => `<circle cx="${x}" cy="${y}" r="2.200" fill="${W}"/><circle cx="${x}" cy="${y}" r="1" fill="${HAIR}"/>`;
-
-// Hearts: a long wingless eastern dragon, coiling upwards, with antlers and whiskers.
-const serpent = () => {
-  const body = 'M30 122C60 134 86 116 72 100C60 88 32 92 34 74C36 58 70 66 72 46C73 36 66 30 58 30';
-  return `<path d="${body}" stroke="url(#c)" stroke-width="15" fill="none" stroke-linecap="round"/>
-<path d="${body}" stroke="${PALE}" stroke-width="5" stroke-dasharray="1.500 3.500" fill="none"/>
-<path d="M31 122C22 118 17 110 20 101C23 108 27 111 32 112C29 106 30 101 33 98C33 107 38 113 42 116Z" fill="url(#c)"/>
-<path d="M70 99L84 93M84 93l4-4M84 93l5 1M84 93l2 5M38 75L23 72M23 72l-5-3M23 72l-6 1M23 72l-3 5" stroke="${HAIR}" stroke-width="2.200" stroke-linecap="round" fill="none"/>
-<path d="M60 22C58 14 52 12 48 6M56 15L48 15M68 22C70 14 76 12 78 5M72 14L81 13" stroke="${HAIR}" stroke-width="2.400" stroke-linecap="round" fill="none"/>
-<path d="M68 22C78 24 80 34 76 42C72 38 70 40 64 40L46 42C40 42 38 37 42 34C46 31 52 31 54 27C58 20 63 20 68 22Z" fill="url(#c)"/>
-<path d="M42 38L62 36" stroke="${PALE}" stroke-width="1.400"/><circle cx="43.500" cy="34.500" r="1.200" fill="${HAIR}"/>${eye(61, 29)}
-<path d="M46 40C36 42 30 50 34 60M52 41C48 50 52 54 46 60" stroke="${HAIR}" stroke-width="1.100" fill="none" stroke-linecap="round"/>`;
-};
-
-// Spades: a winged dragon seen from the front, wings spread.
-const winged = () => {
-  const wing = 'M52 74C40 60 24 52 6 58C12 63 15 70 13 78C20 73 26 76 27 84C32 78 39 80 41 89C44 84 49 84 53 90Z';
-  const half = `<path d="${wing}" fill="url(#c)"/><path d="M52 74C40 62 24 56 6 58M50 76L13 78M50 78L27 84M51 80L41 89" stroke="${GREY}" stroke-width=".9" fill="none"/>`;
-  return `${half}<g transform="translate(108 0) scale(-1 1)">${half}</g>
-<path d="M54 100C50 116 60 126 74 121C82 118 82 108 76 106" stroke="url(#c)" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M76 109L70 101L80 100Z" fill="url(#c)"/>
-<path d="M49 48C50 58 44 66 43 80C42 96 47 106 54 106S66 96 65 80C64 66 58 58 59 48Z" fill="url(#c)"/>
-<path d="M54 58V102" stroke="${PALE}" stroke-width="9" stroke-dasharray="3.500 2"/>
-<path d="M44 98L36 110M36 110l-5 2M36 110l-1 6M64 98L72 110M72 110l5 2M72 110l1 6" stroke="${HAIR}" stroke-width="2.600" stroke-linecap="round" fill="none"/>
-<path d="M46 32C40 26 39 18 42 11C44 20 48 24 52 27ZM62 32C68 26 69 18 66 11C64 20 60 24 56 27Z" fill="${HAIR}"/>
-<path d="M54 25C62 25 66 31 64 39L59 52Q54 57 49 52L44 39C42 31 46 25 54 25Z" fill="url(#c)"/>
-<path d="M46 36L52 39.500M62 36L56 39.500" stroke="${W}" stroke-width="2.200" stroke-linecap="round"/>
-<circle cx="51.500" cy="49" r="1.100" fill="${PALE}"/><circle cx="56.500" cy="49" r="1.100" fill="${PALE}"/>`;
-};
-
-// Diamonds: a great horned head in profile, breathing fire.
-const firedrake = (flame) => () => `<path d="M31 58C18 60 8 72 14 88C17 80 20 78 24 80C19 91 24 104 34 108C31 98 33 93 38 92C38 100 42 104 48 106C42 94 48 86 44 74C42 66 38 60 31 58Z" fill="${flame}"/>
-<path d="M32 62C25 69 22 76 25 86C27 80 30 79 33 81C32 88 35 92 40 95C37 86 42 80 39 72C37 67 36 64 32 62Z" fill="${PALE}"/>
-<path d="M52 132C56 112 74 106 72 88C71 78 64 72 62 62L64 34C84 40 92 62 90 84C88 106 84 118 88 132Z" fill="url(#c)"/>
-<path d="M82 46L92 44L87 55L94 58L89 68L94 74L90 82L93 92L88 96" fill="${HAIR}"/>
-<path d="M57 132C61 116 76 108 76 90" stroke="${PALE}" stroke-width="7" stroke-dasharray="3 2.500" fill="none"/>
-<path d="M66 30C72 18 82 14 91 16C82 20 78 28 76 40ZM60 30C62 18 70 10 78 7C72 15 70 22 70 32Z" fill="${HAIR}"/>
-<path d="M70 30C60 24 50 28 46 36L30 46C26 49 28 55 34 55L56 52L38 63C38 68 44 70 50 68L70 60C80 54 80 38 70 30Z" fill="url(#c)"/>
-<path d="M38 54l3 5l3-5.500l3 5l3-5.500M43 64l2-4l3 2.500l2-4.500" fill="${W}"/>
-<path d="M54 36L68 34L62 40Z" fill="${HAIR}"/>${eye(61, 39.5)}<circle cx="35" cy="48" r="1.400" fill="${PALE}"/>`;
-
-// Clubs: a dragon curled up asleep around itself, one small wing folded.
-const sleeper = () => `<path d="M62 124C38 126 20 108 22 88C24 68 44 58 62 62C80 66 88 82 84 96C80 110 64 114 53 108C42 102 41 88 50 82" stroke="url(#c)" stroke-width="17" fill="none" stroke-linecap="round"/>
-<path d="M62 124C38 126 20 108 22 88C24 68 44 58 62 62C80 66 88 82 84 96C80 110 64 114 53 108" stroke="${PALE}" stroke-width="5" stroke-dasharray="1.500 3.500" fill="none"/>
-<path d="M60 124C72 125 82 121 88 112C85 124 76 131 62 132Z" fill="url(#c)"/>
-<path d="M56 60C60 42 74 34 90 38C84 42 83 47 85 53C79 50 75 53 75 60C71 56 66 58 65 66Z" fill="${HAIR}"/><path d="M60 62C68 46 78 40 90 38M63 63L75 60M61 61L85 53" stroke="${GREY}" stroke-width=".8" fill="none"/>
-<path d="M54 74C62 68 72 72 72 80C72 88 66 92 58 90L38 92C31 92 29 85 35 82C40 80 46 80 48 76Z" fill="url(#c)" stroke="${W}" stroke-width="1.400"/>
-<path d="M64 73C68 64 76 62 82 64C76 67 74 72 72 78ZM56 71C56 63 60 58 66 55C63 61 63 66 64 71Z" fill="${HAIR}" stroke="${W}" stroke-width=".8"/>
-<path d="M53 80Q58 84 63 80" stroke="${W}" stroke-width="1.600" fill="none" stroke-linecap="round"/><circle cx="37" cy="85" r="1.200" fill="${PALE}"/>
-<path d="M30 78q-5-4-1-9q4-4 0-9" stroke="${GREY}" stroke-width="1.600" fill="none" stroke-linecap="round"/>`;
+const joker = () => `<g transform="translate(8 7) scale(.93)">${jester()}</g>${word}`;
 
 const svg = (color, deep, body) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 92 132">
 <defs><linearGradient id="c" x1="0" y1="0" x2=".6" y2="1"><stop offset="0" stop-color="${color}"/><stop offset="1" stop-color="${deep}"/></linearGradient></defs>
@@ -174,8 +113,8 @@ mkdirSync(out, { recursive: true });
 for (const [s, d] of Object.entries(SUITS)) {
   const red = s === 'H' || s === 'D';
   const [color, deep, tint] = red ? ['#dc1836', '#7a0a1e', '#f6d9dc'] : ['#4a4852', '#141317', '#dedcda'];
-  const dragon = { H: serpent, S: () => `<g transform="translate(3.600 10) scale(.86)">${winged()}</g>`, D: firedrake('#f0894a'), C: sleeper }[s];
-  for (const [rank, figure] of [['A', dragon], ['J', jack], ['Q', queen], ['K', king]])
+  writeFileSync(new URL(`A${s}.svg`, out), svg(color, deep, dragonAce(s, SUITS[s])));
+  for (const [rank, figure] of [['J', jack], ['Q', queen], ['K', king]])
     writeFileSync(new URL(`${rank}${s}.svg`, out), svg(color, deep, backdrop(d, tint) + figure()));
 }
 writeFileSync(new URL('JK.svg', out), svg(RED, '#7a0a1e', joker()));
