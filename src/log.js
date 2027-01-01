@@ -1,7 +1,7 @@
 // Pure helpers for the per-game log. No I/O: the Game object passes in its state and log entries.
 
 const HAND_END = new Set(['handOver', 'matchOver']);
-const TURN_TYPES = new Set(['draw', 'takePile', 'meld', 'add', 'discard', 'declare', 'pass', 'next']);
+const TURN_TYPES = new Set(['draw', 'takePile', 'layDown', 'meld', 'add', 'discard', 'declare', 'fivePairs', 'pass', 'next']);
 
 // Zero-padded so storage.list() returns entries in the order they happened.
 export const logKey = (seq) => `log:${String(seq).padStart(8, '0')}`;

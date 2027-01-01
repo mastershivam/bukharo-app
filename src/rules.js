@@ -3,7 +3,20 @@
 const SUITS = ['S', 'H', 'D', 'C'];
 const HANDS_PER_MATCH = 5;
 
-const cardValue = (c) => (c.r === 1 || c.r > 10 ? 10 : c.r);
+// Optional game rules, chosen when a game is created. All off by default.
+//   jokerA  the 2 of spades and 7 of diamonds in every deck are wild jokers
+//   jokerB  two extra joker cards per deck
+//   wrap    "around the house": runs may wrap past the ace (K-A-2), up to 13 cards
+//   fivePairs  five pairs of identical cards can be laid down to pick up the Bukharo
+const normRules = (r = {}) => ({
+  jokerA: Boolean(r.jokerA),
+  jokerB: Boolean(r.jokerB),
+  wrap: Boolean(r.wrap),
+  fivePairs: Boolean(r.fivePairs),
+});
+
+const wild = (c) => c.joker !== undefined;
+const cardValue = (c) => (c.joker === 'B' ? 10 : c.r === 1 || c.r > 10 ? 10 : c.r);
 // The one seat with the highest value, or null when the top is shared.
 const winnerOf = (v) => {
   const top = Math.max(...v);
@@ -20,12 +33,18 @@ function shuffle(arr, rng) {
 }
 
 // 2 to 6 players, each for themselves. Two decks for two players, three for three or four, four for five or six; ids are unique.
-function dealHand(starter, players, rng) {
+function dealHand(starter, players, rng, rules) {
   const deck = [];
-  for (let d = 0; d < (players === 2 ? 2 : players <= 4 ? 3 : 4); d++)
+  for (let d = 0; d < (players === 2 ? 2 : players <= 4 ? 3 : 4); d++) {
     SUITS.forEach((s, si) => {
-      for (let r = 1; r <= 13; r++) deck.push({ id: d * 52 + si * 13 + r - 1, r, s });
+      for (let r = 1; r <= 13; r++) {
+        const card = { id: d * 52 + si * 13 + r - 1, r, s };
+        if (rules.jokerA && ((r === 2 && s === 'S') || (r === 7 && s === 'D'))) card.joker = 'A';
+        deck.push(card);
+      }
     });
+    if (rules.jokerB) for (let k = 0; k < 2; k++) deck.push({ id: 1000 + d * 2 + k, r: 0, s: 'J', joker: 'B' });
+  }
   shuffle(deck, rng);
   const stock = deck.slice(players * 13 + 13);
   return {
@@ -45,32 +64,62 @@ function dealHand(starter, players, rng) {
   };
 }
 
-export function newMatch(rng = Math.random, players = 2) {
+export function newMatch(rng = Math.random, players = 2, rules = {}) {
   const starter = Math.floor(rng() * players);
-  return { ...dealHand(starter, players, rng), handNo: 1, handsWon: Array(players).fill(0), phase: 'play', summary: null, past: [] };
-}
-
-export function validMeld(cards) {
-  if (!Array.isArray(cards) || cards.length < 3 || cards.length > 13) return false;
-  const ranks = cards.map((c) => c.r);
-  if (ranks.every((r) => r === ranks[0])) return true; // set: same rank, suits may repeat
-  if (!cards.every((c) => c.s === cards[0].s)) return false; // run: one suit
-  const consecutive = (rs) => {
-    const s = [...rs].sort((a, b) => a - b);
-    return new Set(s).size === s.length && s[s.length - 1] - s[0] === s.length - 1;
+  const opts = normRules(rules);
+  return {
+    ...dealHand(starter, players, rng, opts),
+    rules: opts,
+    handNo: 1,
+    handsWon: Array(players).fill(0),
+    phase: 'play',
+    summary: null,
+    past: [],
   };
-  if (consecutive(ranks)) return true; // ace low
-  return ranks.includes(1) && consecutive(ranks.map((r) => (r === 1 ? 14 : r))); // ace high
 }
 
-// A player's first cards on the table must include two runs (a valid meld that is not a set).
-// Three identical cards (same rank and suit, from different decks) also count as a pure sequence.
-function isPureSequence(g) {
-  return g.some((c) => c.r !== g[0].r) || g.every((c) => c.r === g[0].r && c.s === g[0].s);
+// A run of the same suit with distinct ranks. Ace low (A-2-3) or high (Q-K-A); with the wrap rule, any arc of the 13 ranks.
+function validRun(cards, rules) {
+  const nat = cards.filter((c) => !wild(c));
+  if (!nat.every((c) => c.s === nat[0].s)) return false;
+  if (new Set(nat.map((c) => c.r)).size !== nat.length) return false;
+  const n = cards.length;
+  const fits = (vals, lo, hi) => {
+    for (let st = lo; st + n - 1 <= hi; st++) if (vals.every((v) => v >= st && v <= st + n - 1)) return true;
+    return false;
+  };
+  if (fits(nat.map((c) => c.r), 1, 13)) return true; // ace low
+  if (fits(nat.map((c) => (c.r === 1 ? 14 : c.r)), 2, 14)) return true; // ace high
+  if (!rules.wrap) return false;
+  return [...Array(13).keys()].some((st) => nat.every((c) => (c.r - 1 - st + 13) % 13 < n));
 }
 
-function requireTwoRuns(groups) {
-  if (groups.filter(isPureSequence).length < 2)
+// A set: naturals of one rank (suits may repeat); jokers fill in.
+const validSet = (cards) => {
+  const nat = cards.filter((c) => !wild(c));
+  return nat.every((c) => c.r === nat[0].r);
+};
+
+export function validMeld(cards, rules = {}) {
+  if (!Array.isArray(cards) || cards.length < 3 || cards.length > 13) return false;
+  return validSet(cards) || validRun(cards, normRules(rules));
+}
+
+// Two identical cards (same rank and suit, so from different decks). Only used by the five pairs rule.
+const isIdenticalPair = (g) => g.length === 2 && g[0].r === g[1].r && g[0].s === g[1].s;
+
+// A player's first cards on the table must include two pure sequences: runs with no rule-A joker,
+// or three identical cards (same rank and suit, from different decks).
+function isPureSequence(g, rules) {
+  if (g.every((c) => !wild(c) && c.r === g[0].r && c.s === g[0].s)) return true;
+  if (g.some((c) => c.joker === 'A')) return false;
+  const nat = g.filter((c) => !wild(c));
+  const setShape = nat.length >= 2 && nat.every((c) => c.r === nat[0].r);
+  return !setShape && validRun(g, rules);
+}
+
+function requireTwoRuns(groups, rules) {
+  if (groups.filter((g) => isPureSequence(g, rules)).length < 2)
     throw new Error('Your first melds need at least two runs');
 }
 
@@ -88,7 +137,7 @@ function takeFromHand(s, seat, ids) {
 }
 
 function requireOpen(s) {
-  if (s.declarer === null) throw new Error('Melding opens after someone declares');
+  if (s.declarer === null) throw new Error('Laying down opens after someone declares');
 }
 
 function endHand(s) {
@@ -96,7 +145,7 @@ function endHand(s) {
     { label: 'Cards on table', points: sumBy(s.melds[p], (m) => sumBy(m.cards, cardValue)) },
     { label: 'Cards in hand', points: 0 - sumBy(s.hands[p], cardValue) },
     {
-      label: 'Meld bonus',
+      label: 'Lay down bonus',
       points: sumBy(s.melds[p], (m) => (m.cards.length === 13 ? 200 : m.cards.length >= 7 ? 100 : 0)),
     },
     { label: 'Finishing', points: s.finish[p] },
@@ -110,7 +159,6 @@ function endHand(s) {
 }
 
 function passTurn(s) {
-  s.lockedCard = null;
   s.drawn = false;
   s.justDeclared = false;
   s.downCard = null;
@@ -120,9 +168,30 @@ function passTurn(s) {
 
 function nextHand(s, rng) {
   const players = s.hands.length;
-  if (s.phase === 'matchOver') return newMatch(rng, players);
+  if (s.phase === 'matchOver') return newMatch(rng, players, s.rules);
   if (s.phase !== 'handOver') throw new Error('Nothing to continue yet');
-  return { ...s, ...dealHand((s.starter + 1) % players, players, rng), handNo: s.handNo + 1, phase: 'play', summary: null };
+  return {
+    ...s,
+    ...dealHand((s.starter + 1) % players, players, rng, s.rules),
+    handNo: s.handNo + 1,
+    phase: 'play',
+    summary: null,
+  };
+}
+
+// Lay-down moves. 'layDown' is the name now; 'meld' is still accepted for devices running an older copy of the app.
+function layDown(s, seat, move) {
+  requireOpen(s);
+  // One group, or several at once (how a player's first melds go down).
+  const groups = Array.isArray(move.melds) ? move.melds : [move.cards];
+  if (!groups.length) throw new Error('Bad card selection');
+  groups.forEach((g) => checkIds(g));
+  const ids = checkIds(groups.flat());
+  if (ids.length >= s.hands[seat].length) throw new Error('Keep at least one card in hand');
+  const groupCards = groups.map((g) => takeFromHand(s, seat, g));
+  if (!groupCards.every((g) => validMeld(g, s.rules))) throw new Error('Not a valid meld');
+  if (!s.melds[seat].length) requireTwoRuns(groupCards, s.rules);
+  groupCards.forEach((cards) => s.melds[seat].push({ id: s.nextMeldId++, cards }));
 }
 
 export function applyMove(state, seat, move, rng = Math.random) {
@@ -143,8 +212,6 @@ export function applyMove(state, seat, move, rng = Math.random) {
     case 'takePile':
       if (s.drawn) throw new Error('You already drew this turn');
       if (!s.discard.length) throw new Error('Discard pile is empty');
-      // Taking a one-card pile means that card cannot be thrown back this turn, which would be skipping a go.
-      s.lockedCard = s.discard.length === 1 ? s.discard[0].id : null;
       s.hands[seat].push(...s.discard);
       s.discard = [];
       s.drawn = true;
@@ -157,12 +224,11 @@ export function applyMove(state, seat, move, rng = Math.random) {
       groups.forEach((g) => checkIds(g));
       const all = groups.flat();
       checkIds([...all, move.discard]);
-      if (move.discard === s.lockedCard) throw new Error("You can't throw back the card you just picked up");
       if (all.length !== s.hands[seat].length - 1) throw new Error('Meld all cards but one to declare');
       const discarded = takeFromHand(s, seat, [move.discard])[0];
       const groupCards = groups.map((g) => takeFromHand(s, seat, g));
-      if (!groupCards.every(validMeld)) throw new Error('Every group must be a valid meld');
-      requireTwoRuns(groupCards);
+      if (!groupCards.every((g) => validMeld(g, s.rules))) throw new Error('Every group must be a valid meld');
+      requireTwoRuns(groupCards, s.rules);
       groupCards.forEach((cards) => s.melds[seat].push({ id: s.nextMeldId++, cards }));
       s.discard.push(discarded);
       s.downCard = discarded.id;
@@ -173,20 +239,40 @@ export function applyMove(state, seat, move, rng = Math.random) {
       s.justDeclared = true;
       break;
     }
-    case 'meld': {
-      requireOpen(s);
-      // One meld, or several at once (how a player's first melds go down).
-      const groups = Array.isArray(move.melds) ? move.melds : [move.cards];
-      if (!groups.length) throw new Error('Bad card selection');
+    case 'fivePairs': {
+      // Optional rule: five pairs of identical cards go down in one turn, with one discard, and pick up the Bukharo.
+      // It counts as the hand's declaration, scores +100, and needs no two-run rule.
+      if (!s.rules.fivePairs) throw new Error('The five pairs rule is off in this game');
+      if (s.declarer !== null) throw new Error('Someone already declared');
+      if (!s.drawn) throw new Error('Draw or take the pile first');
+      const groups = move.melds;
+      if (!Array.isArray(groups) || !groups.length) throw new Error('Bad declaration');
       groups.forEach((g) => checkIds(g));
-      const ids = checkIds(groups.flat());
-      if (ids.length >= s.hands[seat].length) throw new Error('Keep at least one card in hand');
+      const all = groups.flat();
+      checkIds([...all, move.discard]);
+      if (all.length !== s.hands[seat].length - 1) throw new Error('Lay down all cards but one');
+      const discarded = takeFromHand(s, seat, [move.discard])[0];
       const groupCards = groups.map((g) => takeFromHand(s, seat, g));
-      if (!groupCards.every(validMeld)) throw new Error('Not a valid meld');
-      if (!s.melds[seat].length) requireTwoRuns(groupCards);
-      groupCards.forEach((cards) => s.melds[seat].push({ id: s.nextMeldId++, cards }));
+      const pairs = groupCards.filter((g) => g.length === 2);
+      const rest = groupCards.filter((g) => g.length !== 2);
+      if (pairs.length !== 5) throw new Error('Five pairs are needed');
+      if (!pairs.every(isIdenticalPair)) throw new Error('Each pair must be two identical cards');
+      if (!rest.every((g) => validMeld(g, s.rules))) throw new Error('Every other group must be a valid meld');
+      s.melds[seat].push(...pairs.map((cards) => ({ id: s.nextMeldId++, cards, kind: 'pairs' })));
+      s.melds[seat].push(...rest.map((cards) => ({ id: s.nextMeldId++, cards })));
+      s.discard.push(discarded);
+      s.downCard = discarded.id;
+      s.finish[seat] += 100;
+      s.hands[seat] = s.extra;
+      s.extra = null;
+      s.declarer = seat;
+      s.justDeclared = true;
       break;
     }
+    case 'layDown':
+    case 'meld': // older app versions
+      layDown(s, seat, move);
+      break;
     case 'add': {
       requireOpen(s);
       const meld = s.melds[seat].find((m) => m.id === move.meldId);
@@ -194,14 +280,17 @@ export function applyMove(state, seat, move, rng = Math.random) {
       const ids = checkIds(move.cards);
       if (ids.length >= s.hands[seat].length) throw new Error('Keep at least one card in hand');
       const cards = takeFromHand(s, seat, ids);
-      if (!validMeld([...meld.cards, ...cards])) throw new Error('Those cards do not fit that meld');
+      if (meld.kind === 'pairs') {
+        // A pair from the five pairs rule only takes more identical cards.
+        const c0 = meld.cards[0];
+        if (!cards.every((c) => c.r === c0.r && c.s === c0.s)) throw new Error('Only identical cards can join that pair');
+      } else if (!validMeld([...meld.cards, ...cards], s.rules)) throw new Error('Those cards do not fit that meld');
       meld.cards.push(...cards);
       break;
     }
     case 'discard': {
       if (!s.drawn) throw new Error('Draw or take the pile first');
       if (!Number.isInteger(move.card)) throw new Error('Bad card selection');
-      if (move.card === s.lockedCard) throw new Error("You can't throw back the card you just picked up");
       if (s.declarer === null && s.hands[seat].length === 1) throw new Error('With one card left, declare instead of discarding');
       s.discard.push(takeFromHand(s, seat, [move.card])[0]);
       if (s.declarer !== null && !s.hands[seat].length) {
@@ -225,6 +314,7 @@ export function applyMove(state, seat, move, rng = Math.random) {
 export function viewFor(s, seat) {
   return {
     you: seat,
+    rules: s.rules ?? normRules(),
     hand: s.hands[seat],
     counts: s.hands.map((h) => h.length),
     stockCount: s.stock.length,
@@ -243,3 +333,5 @@ export function viewFor(s, seat) {
     past: s.past ?? [],
   };
 }
+
+export { normRules };

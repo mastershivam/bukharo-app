@@ -221,23 +221,35 @@ function fadeNew(el, keys) {
 }
 
 // Client copy of the rules check (public/ cannot import src/).
-function validMeld(cards) {
+// Client copy of validMeld in src/rules.js (the server's copy decides). Jokers fill gaps; rules.wrap lets runs wrap past the ace.
+const isWild = (c) => c.joker !== undefined;
+function validMeld(cards, rules = {}) {
   if (cards.length < 3 || cards.length > 13) return false;
-  const ranks = cards.map((c) => c.r);
-  if (ranks.every((r) => r === ranks[0])) return true;
-  if (!cards.every((c) => c.s === cards[0].s)) return false;
-  const consecutive = (rs) => {
-    const s = [...rs].sort((a, b) => a - b);
-    return new Set(s).size === s.length && s[s.length - 1] - s[0] === s.length - 1;
+  const nat = cards.filter((c) => !isWild(c));
+  if (nat.every((c) => c.r === nat[0].r)) return true; // set
+  if (!nat.every((c) => c.s === nat[0].s)) return false;
+  if (new Set(nat.map((c) => c.r)).size !== nat.length) return false;
+  const n = cards.length;
+  const fits = (vals, lo, hi) => {
+    for (let st = lo; st + n - 1 <= hi; st++) if (vals.every((v) => v >= st && v <= st + n - 1)) return true;
+    return false;
   };
-  if (consecutive(ranks)) return true;
-  return ranks.includes(1) && consecutive(ranks.map((r) => (r === 1 ? 14 : r)));
+  if (fits(nat.map((c) => c.r), 1, 13)) return true;
+  if (fits(nat.map((c) => (c.r === 1 ? 14 : c.r)), 2, 14)) return true;
+  if (!rules.wrap) return false;
+  for (let st = 0; st < 13; st++) if (nat.every((c) => (c.r - 1 - st + 13) % 13 < n)) return true;
+  return false;
 }
+// Two identical cards: the only group the five pairs rule allows to be shorter than 3.
+const identicalPair = (cards) => cards.length === 2 && cards[0].r === cards[1].r && cards[0].s === cards[1].s;
 
 function cardEl(c, attrs = {}) {
-  const cls = ['card', isRed(c) ? 'red' : 'black', attrs.class].filter(Boolean).join(' ');
-  const label = `${RANKS[c.r]} of ${SUIT_NAME[c.s]}`;
-  return h(attrs.onclick ? 'button' : 'span', { 'aria-label': label, ...attrs, class: cls }, h('b', {}, RANKS[c.r]), h('i', {}, SUIT[c.s]));
+  // A rule-B joker has no face: it is shown as JOKER. A rule-A joker keeps its own face and value, marked as a joker.
+  const jokerB = c.joker === 'B';
+  const cls = ['card', isRed(c) ? 'red' : 'black', c.joker === 'A' ? 'joker' : '', attrs.class].filter(Boolean).join(' ');
+  const label = jokerB ? 'Joker' : `${RANKS[c.r]} of ${SUIT_NAME[c.s]}${c.joker === 'A' ? ', joker' : ''}`;
+  const face = jokerB ? [h('b', {}, 'JK'), h('i', {}, '★')] : [h('b', {}, RANKS[c.r]), h('i', {}, SUIT[c.s])];
+  return h(attrs.onclick ? 'button' : 'span', { 'aria-label': label, ...attrs, class: cls }, ...face);
 }
 
 // Runs read low to high on the table whatever order they were laid in (ace goes high only next to a king).
@@ -378,7 +390,13 @@ async function shareInvite(code) {
 
 async function invite() {
   const name = readName('name');
-  const { code } = await api('POST', '/api/games', { name, players: Number($('players').value) });
+  const rules = {
+    jokerA: $('rule-jokerA').checked,
+    jokerB: $('rule-jokerB').checked,
+    wrap: $('rule-wrap').checked,
+    fivePairs: $('rule-fivePairs').checked,
+  };
+  const { code } = await api('POST', '/api/games', { name, players: Number($('players').value), rules });
   addGame(code);
   renderHome();
   await shareInvite(code);
@@ -575,7 +593,9 @@ function toggle(id) {
 
 function group() {
   const cards = S.payload.view.hand.filter((c) => S.sel.has(c.id));
-  if (!validMeld(cards)) return setStatus('Those cards are not a valid set or run');
+  const rules = S.payload.view.rules ?? {};
+  const pair = rules.fivePairs && identicalPair(cards);
+  if (!pair && !validMeld(cards, rules)) return setStatus('Those cards are not a valid set or run');
   S.staged.push([...S.sel]);
   S.sel.clear();
   saveStaged();
@@ -595,6 +615,8 @@ function declare() {
   const left = v.hand.filter((c) => !stagedIds.has(c.id));
   if (left.length !== 1) return setStatus('Group all cards but one before declaring');
   if (v.declarer !== null) return send({ type: 'discard', card: left[0].id }); // going out after someone else declared
+  const pairs = S.staged.filter((g) => g.length === 2).length;
+  if (pairs) return send({ type: 'fivePairs', melds: S.staged, discard: left[0].id }); // five pairs picks up the Bukharo
   send({ type: 'declare', melds: S.staged, discard: left[0].id });
 }
 
@@ -838,9 +860,14 @@ function renderGame() {
   S.staged = opened ? [] : S.staged.filter((g) => g.every((id) => handIds.has(id)));
   const stagedIds = new Set(S.staged.flat());
   // Mirrors isPureSequence in src/rules.js: a run, or three identical cards.
+  const rules = v.rules ?? {};
   const pure = (g) => {
     const cs = g.map((id) => mine.find((c) => c.id === id));
-    return cs.some((c) => c.r !== cs[0].r) || cs.every((c) => c.r === cs[0].r && c.s === cs[0].s);
+    if (cs.length < 3) return false; // a pair from the five pairs rule is not a sequence
+    if (cs.every((c) => !isWild(c) && c.r === cs[0].r && c.s === cs[0].s)) return true; // three identical cards
+    if (cs.some((c) => c.joker === 'A')) return false; // rule-A jokers make a sequence impure
+    const nat = cs.filter((c) => !isWild(c));
+    return !(nat.length >= 2 && nat.every((c) => c.r === nat[0].r)) && validMeld(cs, rules);
   };
   const twoRuns = S.staged.filter(pure).length >= 2;
   const loose = orderHand(mine, v.handNo).filter((c) => !stagedIds.has(c.id));
@@ -865,11 +892,11 @@ function renderGame() {
           ? `Waiting for ${names[v.turn]}`
           : v.drawn
             ? v.canPass
-            ? 'Your turn: meld if you can, then end your turn'
+            ? 'Your turn: lay down if you can, then end your turn'
             : opened
-              ? 'Your turn: meld if you can, then discard one'
+              ? 'Your turn: lay down if you can, then discard one'
               : declared
-                ? 'Your turn: group your melds (two runs needed) and tap Meld, or discard one'
+                ? 'Your turn: group your cards (two runs needed) and tap Lay down, or discard one'
                 : 'Your turn: discard one, or group everything (two runs needed) and declare'
             : 'Your turn: draw or take the discard pile';
 
@@ -960,9 +987,11 @@ function renderGame() {
     S.focusId = null;
   }
 
-  $('group').disabled = !(playing && !opened && selCards.length >= 3 && validMeld(selCards));
+  const pairSel = rules.fivePairs && identicalPair(selCards);
+  $('group').disabled = !(playing && !opened && (pairSel || (selCards.length >= 3 && validMeld(selCards, rules))));
   // After someone else declared, your melded cards plus the last card go out: Declare sends that last card.
-  $('declare').disabled = !(canAct && loose.length === 1 && (declared ? opened : twoRuns));
+  const pairsStaged = S.staged.filter((g) => g.length === 2).length;
+  $('declare').disabled = !(canAct && loose.length === 1 && (declared ? opened : twoRuns || pairsStaged === 5));
   $('meld').disabled = !(myTurn && declared && (opened ? S.sel.size > 0 : twoRuns));
   // Before a declaration, your last card is the declaration itself, so Discard is off; after one, the last card goes out as Finish.
   $('discard').disabled = !(canAct && S.sel.size === 1 && (loose.length > 1 || (declared && opened)));
@@ -1261,7 +1290,7 @@ function init() {
   $('group').onclick = group;
   $('declare').onclick = declare;
   $('meld').onclick = () =>
-    send(S.payload.view.melds[seatOf(S.payload)].length ? { type: 'meld', cards: [...S.sel] } : { type: 'meld', melds: S.staged });
+    send(S.payload.view.melds[seatOf(S.payload)].length ? { type: 'layDown', cards: [...S.sel] } : { type: 'layDown', melds: S.staged });
   $('discard').onclick = () => send({ type: 'discard', card: [...S.sel][0] });
   $('pass').onclick = () => send({ type: 'pass' });
   $('chat-btn').onclick = toggleChat;

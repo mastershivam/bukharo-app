@@ -4,6 +4,11 @@ Add a line under "Not deployed yet" with every change. After a deploy, move thos
 
 ## Not deployed yet
 
+- The rule against throwing back a card you just picked up from a one-card pile is removed. Putting it straight back is a free pass.
+- "Meld" is now "Lay down" (button, "On the table" area, how-to-play). The server still accepts the old `meld` move for devices on an older copy of the app.
+- Optional rules, chosen when a game is invited (all off by default): jokers (the 2 of spades and 7 of diamonds are wild), two jokers per deck, around the house (runs may wrap past the ace, up to 13 cards), and five pairs (lay down five identical pairs to pick up the Bukharo, +100, no two-run rule).
+- Jokers show a joker mark on their card face. A two-jokers-per-deck joker shows as JOKER and counts 10 points.
+
 
 
 ## Deployed 2026-12-28

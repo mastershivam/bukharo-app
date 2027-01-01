@@ -306,15 +306,15 @@ test('discarding your last card before a declaration is refused', () => {
   assert.throws(() => applyMove(s, 0, { type: 'discard', card: s.hands[0][0].id }), /declare instead/);
 });
 
-test('a one-card pile cannot be thrown straight back', () => {
+test('a one-card pile can be put straight back (free pass, no lock)', () => {
   const pile = card(5, 'D', 1);
   const s = base({ drawn: false });
   s.discard = [pile];
   s.hands[0] = [card(2, 'S'), card(9, 'C')];
   const taken = applyMove(s, 0, { type: 'takePile' });
-  assert.throws(() => applyMove(taken, 0, { type: 'discard', card: pile.id }), /throw back/);
-  const ok = applyMove(taken, 0, { type: 'discard', card: card(2, 'S').id });
-  assert.equal(ok.discard.at(-1).id, card(2, 'S').id);
+  const back = applyMove(taken, 0, { type: 'discard', card: pile.id });
+  assert.equal(back.discard.at(-1).id, pile.id);
+  assert.equal(back.turn, 1);
 });
 
 test('melding is allowed before drawing once someone has declared', () => {

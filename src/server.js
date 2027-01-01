@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { newMatch, applyMove, viewFor } from './rules.js';
+import { newMatch, applyMove, viewFor, normRules } from './rules.js';
 import { summarize, logKey, overview } from './log.js';
 import { isOpen, markAway, markSeen } from './presence.js';
 import { cleanChat, appendChat } from './chat.js';
@@ -142,12 +142,12 @@ export class Game extends DurableObject {
     return game;
   }
 
-  async create({ code, name, players = 2 }) {
+  async create({ code, name, players = 2, rules }) {
     if (await this.ctx.storage.get('game')) throw new HttpError(409, 'Code taken, try again');
     if (![2, 3, 4, 5, 6].includes(players)) throw new HttpError(400, 'Choose 2 to 6 players');
     const names = Array(players).fill(null);
     names[0] = cleanName(name);
-    const game = { code, names, state: null, subs: Array(players).fill(null) };
+    const game = { code, names, state: null, subs: Array(players).fill(null), rules: normRules(rules) };
     await this.record({ type: 'create', seat: 0, name: names[0], ok: true, players }, game);
     return { code };
   }
@@ -161,7 +161,7 @@ export class Game extends DurableObject {
     if (free < 0) throw new HttpError(409, 'Game is full');
     game.names[free] = cleaned;
     const started = !game.names.includes(null);
-    if (started) game.state = newMatch(Math.random, game.names.length);
+    if (started) game.state = newMatch(Math.random, game.names.length, game.rules);
     await this.record(
       { type: 'join', seat: free, name: cleaned, ok: true, started, handNo: null, handNoAfter: started ? 1 : null, phaseAfter: started ? 'play' : null },
       game,
@@ -389,7 +389,7 @@ export default {
         const body = await readBody(request);
         const newId = newCode();
         const stub = env.GAME.get(env.GAME.idFromName(newId));
-        const res = await stub.fetch('https://game/create', { method: 'POST', body: JSON.stringify({ code: newId, name: body.name, players: body.players }) });
+        const res = await stub.fetch('https://game/create', { method: 'POST', body: JSON.stringify({ code: newId, name: body.name, players: body.players, rules: body.rules }) });
         if (res.ok) await env.INDEX.get(env.INDEX.idFromName('all')).fetch('https://index/add', { method: 'POST', body: JSON.stringify({ code: newId }) });
         return res;
       }

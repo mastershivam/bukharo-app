@@ -32,7 +32,7 @@ This README covers three things: how the system fits together, how the code is o
 - **Worker (`src/server.js`).** The only entry point. Static files come from `public/` through the `[assets]` binding in `wrangler.toml`. Requests under `/api/` are handled in code. When `APP_PASSWORD` is set, every `/api/` request must send it in the `x-password` header; the check uses a constant-time compare.
 - **Game Durable Object (`Game` class).** One object per game code (`idFromName(code)`). It is the single writer for its game: it loads the state, applies one move through `rules.js`, saves the new state and a log entry in one write, and sends push notifications. All game state lives in its storage.
 - **Index Durable Object (`Index` class).** A single object named `all`. Each new game adds a `code:<code>` key so the dashboard can list games. Games created before the index existed are not listed.
-- **Home screen (`public/index.html`).** Three parts: a collapsed "How to play" accordion (`<details>`, static text summarising section 3 of this file; no script), "Start a game" (name, number of players, Invite, which shares the invite link; no code is needed to start) and "Join a game" (paste the invite link or code, then Join). Joining through a shared link opens the join page, where the player enters a name and taps Accept.
+- **Home screen (`public/index.html`).** Three parts: a collapsed "How to play" accordion (`<details>`, static text summarising section 3 of this file; no script), "Start a game" (name, number of players, the optional rules, Invite, which shares the invite link; no code is needed to start) and "Join a game" (paste the invite link or code, then Join). Joining through a shared link opens the join page, where the player enters a name and taps Accept.
 - **Home Screen badge.** The app sets the app icon badge (Badging API, iOS 16.4 and later, installed app only) to the number of games waiting on this player. It is set whenever the home list or a game is polled. The service worker sets it to 1 on a turn push, and the next poll corrects it. Subscriptions made before this change have no keys, so their turn pushes do not set the badge until the app re-subscribes on its next load.
 - **Client (`public/`).** Plain JavaScript with no build step. It stores the player's name, games, alert setting, card order, staged groups and each game's chat read position in `localStorage`, and renders the table from the server's view of the game. It polls the game every 4 seconds while the page is visible. Server text is only set with `textContent`.
 - **Table chat.** On the table screen only, a Chat button opens a message list and a text box. Messages are up to 200 characters. A red bubble with the unread count flashes on the Chat button when another player has written since the chat was last opened. While the bubble shows, the table header (`#game-top`, class `pinned`) sticks to the top of the screen so it stays visible when scrolling. Chat never sends a push notification. The newest 50 messages come back with each poll; every message is also written to the game log.
@@ -53,7 +53,7 @@ This README covers three things: how the system fits together, how the code is o
 
 | Key | Contents |
 | --- | --- |
-| `game` | `{ code, names, state, subs }`. `names` has one entry per seat (null if not yet joined). `subs` holds each seat's push endpoint and, when the browser gave them, its `p256dh` and `auth` keys (for encrypted turn pushes). |
+| `game` | `{ code, names, state, subs, rules }`. `rules` holds the optional rules chosen at creation (all off by default). `names` has one entry per seat (null if not yet joined). `subs` holds each seat's push endpoint and, when the browser gave them, its `p256dh` and `auth` keys (for encrypted turn pushes). |
 | `chat` | The newest 50 table chat messages: `{ id, seat, name, text, at }`. `id` is the log sequence number of the message. |
 | `logSeq` | Counter for log entries. |
 | `log:00000001`, ... | Log entries (create, join, subscribe, every move, rejected move, push result, skipped push, chat). Read through `/log` and `/metrics`. Chat entries have type `chat` and the text, and are not counted as moves. Skipped pushes have type `skip` and reason `open`. |
@@ -92,7 +92,7 @@ bukharo/
 
 **Modules**
 
-- `src/rules.js` exports `newMatch`, `applyMove`, `viewFor` and `validMeld`. The Game object and the tests call these. The client has its own copy of `validMeld` for showing whether a selection is legal; the server copy is the one that counts.
+- `src/rules.js` exports `newMatch`, `applyMove`, `viewFor`, `validMeld` and `normRules`. The Game object and the tests call these. The client has its own copy of `validMeld` for showing whether a selection is legal; the server copy is the one that counts.
 - `src/log.js` exports `logKey`, `summarize` and `overview`. It only reads state and log entries.
 - `src/presence.js` exports `ACTIVE_MS` (6 seconds), `markSeen`, `markAway` and `isOpen`. Presence is keyed by push endpoint, so it is per device.
 - `src/chat.js` exports `cleanChat`, `appendChat`, `CHAT_MAX_CHARS` (200) and `CHAT_KEEP` (50).
@@ -103,7 +103,7 @@ bukharo/
 
 | Method and path | Purpose |
 | --- | --- |
-| `POST /api/games` | Create a game. Body: `{ name, players }`, players 2 to 6. Returns `{ code }`. |
+| `POST /api/games` | Create a game. Body: `{ name, players, rules }`, players 2 to 6. `rules` is optional: `{ jokerA, jokerB, wrap, fivePairs }`, all off by default. Returns `{ code }`. |
 | `GET /api/games/<code>?name=&endpoint=` | Current view for that player, plus `chat` (the newest 50 messages). `endpoint` is the device's push endpoint, optional; if sent, it records that the device has the app open. |
 | `POST /api/games/<code>/join` | Join with `{ name }`. Rejoining with the same name returns the same seat. The last join starts the match. |
 | `POST /api/games/<code>/move` | Make a move: `{ name, move }`. |
@@ -126,7 +126,7 @@ Limits: names are 1 to 20 characters after trimming, and names are matched case-
 
 **Tests and deploy**
 
-- `npm test` runs `test/rules.test.js` (rules, dealing, scoring, illegal moves, 3 to 6 players), `test/log.test.js`, `test/chat.test.js`, `test/presence.test.js` and `test/push.test.js`.
+- `npm test` runs `test/rules.test.js` (rules, dealing, scoring, illegal moves, 3 to 6 players), `test/log.test.js`, `test/chat.test.js`, `test/presence.test.js` and `test/push.test.js`, `test/modifiers.test.js` (optional rules: jokers, around the house, five pairs).
 - Deploy with `npx wrangler deploy`. Local development uses `npx wrangler dev`.
 
 ## 3. Game rules
@@ -146,38 +146,39 @@ These are the rules as `src/rules.js` enforces them. Where a rule is only enforc
 On your turn, in order:
 
 1. **Draw** one card from the stock, **or take the whole discard pile**. You can't do both.
-2. Optionally **meld** (lay down runs or sets), **add** cards to your own melds, or **declare** (below).
+2. Optionally **lay down** (put down runs or sets), **add** cards to your own groups on the table, or **declare** (below).
 3. **Discard** one card to end the turn.
 
-Before you draw, you may only meld, and only after someone has declared. Meld and add are only allowed on your own turn.
+Before you draw, you may only lay down, and only after someone has declared. Laying down and adding are only allowed on your own turn.
 
-**Taking a one-card pile:** you can't throw that same card straight back on that turn, because that would waste your go.
+**Taking a one-card pile:** you may put that same card straight back. That is a free pass: the turn simply passes on.
 
-**Keep one card:** on a turn before anyone has declared, you can't discard your last card; you must declare instead. Melds and adds must leave at least one card in hand.
+**Keep one card:** on a turn before anyone has declared, you can't discard your last card; you must declare instead. Laying down and adding must leave at least one card in hand.
 
-### Melds
+### Groups
 
-A meld is at least 3 and at most 13 cards.
+A group is at least 3 and at most 13 cards. Under the five pairs rule a pair of two identical cards is also allowed (see Optional rules).
 
 - **Set:** cards of the same rank. Suits may repeat.
-- **Run:** consecutive ranks of one suit. The ace works low (A-2-3) or high (Q-K-A), but not both ends at once (K-A-2 is not a run).
+- **Run:** consecutive ranks of one suit. The ace works low (A-2-3) or high (Q-K-A), but not both ends at once (K-A-2 is not a run), unless the around the house rule is on.
+- **Jokers** (optional rules below) are wild: a joker fills any suit and rank it needs to complete a set or run.
 
-### First melds
+### First lay down
 
-A player's first cards on the table must include **at least two runs**. This applies to the first meld action, and to declaring. Sets do not count towards the two, except **three identical cards** (same rank and same suit, from different decks), which count as a pure sequence.
+A player's first cards on the table must include **at least two pure sequences**. This applies to the first lay down, and to declaring. A pure sequence is a run with no rule-A joker, or **three identical cards** (same rank and same suit, from different decks). Sets do not count otherwise. A run with a rule-B joker is still pure. A player who uses the five pairs rule does not need two runs.
 
 ### Declaring (going down)
 
 Declaring is the first time a hand opens up. On your turn, after you have drawn or taken the pile:
 
-- You lay down every card in hand except one, as valid melds (with the two-run rule), and discard the last card.
+- You lay down every card in hand except one, as valid groups (with the two-run rule), and discard the last card.
 - You score **+100** straight away.
-- You pick up the extra pile as your new hand (13 cards), and your turn continues. You must meld from those cards and then end the turn, either by discarding or by **passing**. Passing is allowed only in that declaring turn, because the declaring discard already ended the lay-down.
-- **Only one declaration per hand.** After it, every player may meld and add on their own turns, before or after drawing.
+- You pick up the extra pile as your new hand (13 cards), and your turn continues. You must lay down from those cards and then end the turn, either by discarding or by **passing**. Passing is allowed only in that declaring turn, because the declaring discard already ended the lay-down.
+- **Only one declaration per hand.** After it, every player may lay down and add on their own turns, before or after drawing. The five pairs rule counts as this declaration.
 
 ### Finishing
 
-- A player who empties their hand by discarding its last card **finishes**, and scores **+100**. This applies to the declarer (who must meld all 13 extra cards first) and to any other player after a declaration.
+- A player who empties their hand by discarding its last card **finishes**, and scores **+100**. This applies to the declarer (who must lay down all 13 extra cards first) and to any other player after a declaration.
 - Finishing ends the hand straight away.
 - You can't discard your last card before someone has declared; declare instead.
 
@@ -194,12 +195,21 @@ Each player's score for the hand is the sum of these lines:
 
 | Line | Points |
 | --- | --- |
-| Cards on the table | Value of every card in your melds. Ace, J, Q, K count 10; 2 to 10 count their number. |
+| Cards on the table | Value of every card in your groups. Ace, J, Q, K count 10; 2 to 10 count their number. A rule-A joker counts its own face value. A rule-B joker counts 10. |
 | Cards in hand | Minus the value of every card left in your hand. |
-| Meld bonus | Each meld of 13 cards adds 200 (not 300 on top of its card values). Each meld of 7 to 12 cards adds 100. |
+| Lay down bonus | Each group of 13 cards adds 200 (not 300 on top of its card values). Each group of 7 to 12 cards adds 100. |
 | Finishing | +100 for declaring and +100 for finishing, when they apply. |
 
 The player with the highest score wins the hand and gets one hand won. **If two or more players share the top score, nobody wins the hand.**
+
+### Optional rules
+
+Chosen when a game is invited, all off by default. Each can be turned on alone or with the others. The server applies them (`normRules` in `src/rules.js`).
+
+- **Jokers (`jokerA`):** the 2 of spades and 7 of diamonds in every deck are wild. Each keeps its own face and value, shown with a joker mark. A run that contains one is impure, so it does not count toward the two runs.
+- **Two jokers per deck (`jokerB`):** two extra JOKER cards per deck, wild, counted as 10 points. A run with one is still pure. The deck grows, so the stock is larger.
+- **Around the house (`wrap`):** a run may wrap past the ace, for example K-A-2 or Q-K-A-2-3. A run holds at most 13 cards (a whole suit). A wrapped run is pure.
+- **Five pairs (`fivePairs`):** on your turn, after you draw, lay down five pairs of identical cards (same rank and suit), with any other valid groups. Discard one card and pick up the Bukharo as your 13-card hand, then lay down from it as after a declaration. It scores +100. It is the hand's declaration (only one per hand), it needs no two runs, and it does not end the hand. Later identical cards can be added to one of these pairs; no other identical pairs can be laid down.
 
 ### Match
 
@@ -208,7 +218,7 @@ The player with the highest score wins the hand and gets one hand won. **If two 
 
 ### What each player sees
 
-- You see your own hand, the discard pile, all melds on the table, the number of cards each player holds, the stock count, and whether the extra pile is still there.
+- You see your own hand, the discard pile, all groups on the table, the number of cards each player holds, the stock count, and whether the extra pile is still there.
 - You don't see other players' hands, the stock or the extra pile.
 - Each player's own card order is set by drag and drop (client only). Hands are never sorted automatically.
 - Cards you draw during a hand get a gold ring (`.card.fresh` in `public/style.css`, set by `renderGame` in `public/app.js`) so you can spot them. The ring stays until you play the card or a new hand is dealt; a new deal clears it. It is client only and changes no rules.
