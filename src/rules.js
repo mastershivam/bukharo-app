@@ -24,6 +24,19 @@ const winnerOf = (v) => {
 };
 const sumBy = (list, f) => list.reduce((n, x) => n + f(x), 0);
 
+// seated: a player holds the seat. sitting: seated, but joined mid-match and dealt in from the next hand.
+const seatedOf = (s) => s.seated ?? s.hands.map(() => true);
+const sittingOf = (s) => s.sitting ?? s.hands.map(() => false);
+const playsOf = (s) => s.hands.map((_, p) => p).filter((p) => seatedOf(s)[p] && !sittingOf(s)[p]);
+const seatsOf = (s) => seatedOf(s).flatMap((v, p) => (v ? [p] : []));
+// The next seat after `from` that plays this hand.
+function nextPlaying(s, from) {
+  const play = playsOf(s);
+  const n = s.hands.length;
+  for (let i = 1; i <= n; i++) if (play.includes((from + i) % n)) return (from + i) % n;
+  return from;
+}
+
 function shuffle(arr, rng) {
   for (let i = arr.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1));
@@ -33,7 +46,7 @@ function shuffle(arr, rng) {
 }
 
 // 2 to 6 players, each for themselves. Two decks for two players, three for three or four, four for five or six; ids are unique.
-function dealHand(starter, players, rng, rules) {
+function dealHand(starter, players, rng, rules, seats = [...Array(players).keys()]) {
   const deck = [];
   for (let d = 0; d < (players === 2 ? 2 : players <= 4 ? 3 : 4); d++) {
     SUITS.forEach((s, si) => {
@@ -46,10 +59,14 @@ function dealHand(starter, players, rng, rules) {
     if (rules.jokerB) for (let k = 0; k < 2; k++) deck.push({ id: 1000 + d * 2 + k, r: 0, s: 'J', joker: 'B' });
   }
   shuffle(deck, rng);
-  const stock = deck.slice(players * 13 + 13);
+  const n = seats.length;
+  const stock = deck.slice(n * 13 + 13);
   return {
-    hands: Array.from({ length: players }, (_, p) => deck.slice(p * 13, p * 13 + 13)),
-    extra: deck.slice(players * 13, players * 13 + 13),
+    hands: Array.from({ length: players }, (_, p) => {
+      const i = seats.indexOf(p);
+      return i < 0 ? [] : deck.slice(i * 13, i * 13 + 13);
+    }),
+    extra: deck.slice(n * 13, n * 13 + 13),
     stock,
     discard: [stock.pop()], // one card face up, so the starter can draw or take it
     melds: Array.from({ length: players }, () => []),
@@ -64,12 +81,14 @@ function dealHand(starter, players, rng, rules) {
   };
 }
 
-export function newMatch(rng = Math.random, players = 2, rules = {}) {
-  const starter = Math.floor(rng() * players);
+export function newMatch(rng = Math.random, players = 2, rules = {}, seats = [...Array(players).keys()]) {
+  const starter = seats[Math.floor(rng() * seats.length)];
   const opts = normRules(rules);
   return {
-    ...dealHand(starter, players, rng, opts),
+    ...dealHand(starter, players, rng, opts, seats),
     rules: opts,
+    seated: Array.from({ length: players }, (_, p) => seats.includes(p)),
+    sitting: Array(players).fill(false),
     handNo: 1,
     handsWon: Array(players).fill(0),
     phase: 'play',
@@ -141,6 +160,7 @@ function requireOpen(s) {
 }
 
 function endHand(s) {
+  const inPlay = (v) => v.map((x, p) => (playsOf(s).includes(p) ? x : -Infinity)); // empty and sitting seats cannot win
   const lines = s.hands.map((_, p) => [
     { label: 'Cards on table', points: sumBy(s.melds[p], (m) => sumBy(m.cards, cardValue)) },
     { label: 'Cards in hand', points: 0 - sumBy(s.hands[p], cardValue) },
@@ -151,10 +171,10 @@ function endHand(s) {
     { label: 'Finishing', points: s.finish[p] },
   ]);
   const scores = lines.map((l) => sumBy(l, (x) => x.points));
-  const winner = winnerOf(scores);
+  const winner = winnerOf(inPlay(scores));
   if (winner !== null) s.handsWon[winner] += 1;
   s.phase = s.handNo >= HANDS_PER_MATCH ? 'matchOver' : 'handOver';
-  s.summary = { scores, lines, winner: s.phase === 'matchOver' ? winnerOf(s.handsWon) : winner };
+  s.summary = { scores, lines, winner: s.phase === 'matchOver' ? winnerOf(inPlay(s.handsWon)) : winner };
   s.past = [...(s.past ?? []), { handNo: s.handNo, scores, lines }]; // every finished hand of this match
 }
 
@@ -162,21 +182,55 @@ function passTurn(s) {
   s.drawn = false;
   s.justDeclared = false;
   s.downCard = null;
-  s.turn = (s.turn + 1) % s.hands.length;
+  s.turn = nextPlaying(s, s.turn);
   if (!s.stock.length) endHand(s);
 }
 
 function nextHand(s, rng) {
   const players = s.hands.length;
-  if (s.phase === 'matchOver') return newMatch(rng, players, s.rules);
-  if (s.phase !== 'handOver') throw new Error('Nothing to continue yet');
+  if (s.phase !== 'matchOver' && s.phase !== 'handOver') throw new Error('Nothing to continue yet');
+  if (seatsOf(s).length < 2) throw new Error('Two players are needed to go on');
+  if (s.phase === 'matchOver') return newMatch(rng, players, s.rules, seatsOf(s));
+  const base = { ...s, seated: seatedOf(s), sitting: sittingOf(s).map(() => false) }; // sitting players are dealt in now
   return {
-    ...s,
-    ...dealHand((s.starter + 1) % players, players, rng, s.rules),
+    ...base,
+    ...dealHand(nextPlaying(base, s.starter), players, rng, s.rules, seatsOf(base)),
     handNo: s.handNo + 1,
     phase: 'play',
     summary: null,
   };
+}
+
+// A player leaves at any time. Their cards, in hand and on the table, go back into the stock and the others play on.
+// With fewer than two players left, the match ends and the last player left wins it.
+export function leaveSeat(state, seat, rng = Math.random) {
+  const s = structuredClone(state);
+  const seated = seatedOf(s);
+  if (!Number.isInteger(seat) || !seated[seat]) throw new Error('No player in that seat');
+  const back = [...s.hands[seat], ...s.melds[seat].flatMap((m) => m.cards)];
+  s.hands[seat] = [];
+  s.melds[seat] = [];
+  s.stock = shuffle([...s.stock, ...back], rng);
+  s.seated = seated.map((v, p) => v && p !== seat);
+  s.sitting = sittingOf(s).map((v, p) => v && p !== seat);
+  if (s.phase === 'play' && s.turn === seat) passTurn(s);
+  if (seatsOf(s).length < 2 && s.phase !== 'matchOver') {
+    if (s.phase === 'play') endHand(s);
+    const last = seatsOf(s);
+    s.phase = 'matchOver';
+    s.summary = { ...s.summary, winner: last.length ? last[0] : null };
+  }
+  return s;
+}
+
+// A new player takes an empty seat mid-match. They sit out until the next hand is dealt.
+export function joinSeat(state, seat) {
+  const s = structuredClone(state);
+  const seated = seatedOf(s);
+  if (!Number.isInteger(seat) || seat < 0 || seat >= seated.length || seated[seat]) throw new Error('That seat is taken');
+  s.seated = seated.map((v, p) => v || p === seat);
+  s.sitting = sittingOf(s).map((v, p) => v || p === seat);
+  return s;
 }
 
 // Lay-down moves. 'layDown' is the name now; 'meld' is still accepted for devices running an older copy of the app.
