@@ -4,6 +4,7 @@ Add a line under "Not deployed yet" with every change. After a deploy, move thos
 
 ## Not deployed yet
 
+- Live-site review fixes: secondary text and the unread badge are darker for contrast (hint text about 5.6:1, badge about 6.6:1); the draw stack dims when it is not your turn; the drop target and joker edge use the one gold, and the fresh-card ring is white so gold marks only selection, the active player, the turn and primary buttons. The home screen already opens Start a game for a first-time visitor, so no change there.
 - Design review: the table's refusal messages sit above the action buttons, a hint line says why Group, Declare, Lay down or Discard is off, five pairs has its own Declare label, Declare asks one confirm with a preview, staged groups sit above the hand, the fresh-card ring clears on your next action, the set/run error names the rule, and the stylesheet takes the elevated surfaces (one panel colour, hairlines, tabular figures, drawn accordion chevrons, focus rings, reduced-motion) while keeping the home header, leave button, account page and Google button.
 - A name typed on the home screen while signed in is saved to the account (`POST /api/me/name`), and a device with no name takes the account's saved name on sign-in. Typed names save as you type.
 - The "Your account" button moved to the top right of the home screen, next to the title, when signed in.

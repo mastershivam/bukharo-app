@@ -14,7 +14,7 @@
   --felt-deep: #0a3224;
   --ink: #f7f4ea;
   --ink-muted: rgba(247, 244, 234, 0.72);
-  --ink-faint: rgba(247, 244, 234, 0.5);
+  --ink-faint: rgba(247, 244, 234, 0.68);
   --gold: #e9c46a;
   --gold-hi: #f2d58a;
   --red: #c8102e;
@@ -124,7 +124,7 @@ input::placeholder { color: #777; }
   padding: 0 6px;
   margin-left: 6px;
   border-radius: 10px;
-  background: #e0524a;
+  background: #b3261e;
   color: #fff;
   font-size: 0.75rem;
   font-weight: 600;
@@ -352,7 +352,7 @@ a { color: var(--gold); text-underline-offset: 3px; }
   box-shadow: 0 0 0 2px var(--gold), 0 14px 18px -6px rgba(0, 0, 0, 0.5);
 }
 /* a card drawn this hand: gold ring until it is played (static, so re-renders on tap don't restart it) */
-.card.fresh { outline: 3px solid var(--gold); outline-offset: 3px; }
+.card.fresh { outline: 3px solid var(--ink); outline-offset: 3px; }
 /* discard pile: a small deterministic tilt per card (set inline from its id) */
 #discard-cards .card { rotate: var(--tilt, 0deg); }
 @media (hover: hover) {
@@ -395,6 +395,7 @@ a { color: var(--gold); text-underline-offset: 3px; }
 .actions button { flex: 1 1 0; padding: 0 4px; } /* one row: the sticky bar hides less of the hand */
 /* the draw stack stays solid when it isn't your turn to draw; only its label dims */
 .pile:disabled { opacity: 1; }
+.pile:disabled .stack { opacity: 0.45; }
 .pile:disabled .cnt { opacity: 0.55; }
 /* no staged groups, no section */
 h3:has(+ #staged > .muted), #staged:has(> .muted) { display: none; }
@@ -469,10 +470,10 @@ tr.total th { font-size: 1.05rem; font-weight: 600; }
 .accordion[open] > summary { margin-bottom: 12px; }
 .card-note ol { margin: 10px 0 0; padding-left: 22px; display: grid; gap: 8px; }
 
-.drop-hot { outline: 3px dashed #f5c542; outline-offset: 4px; }
+.drop-hot { outline: 3px dashed var(--gold); outline-offset: 4px; }
 
 /* Optional rules: a rule-A joker keeps its face and shows a gold edge; a rule-B joker shows JOKER. */
-.card.joker { box-shadow: inset 0 0 0 2px #d4a017, 0 4px 8px -2px rgba(0, 0, 0, 0.35); }
+.card.joker { box-shadow: inset 0 0 0 2px var(--gold), 0 4px 8px -2px rgba(0, 0, 0, 0.35); }
 .rules-pick { margin: 0; padding: 8px 14px; border: 1px solid var(--rule); border-radius: var(--r-control); min-width: 0; }
 .rules-pick legend { padding: 0 6px; font-weight: 600; }
 /* each rule: checkbox and its text on one row, a full-size tap target */
