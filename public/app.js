@@ -604,7 +604,7 @@ function gameRow({ code, p, err }) {
       h('span', { class: 'st' }, status),
       h('small', {}, `Game code ${code}`),
     ),
-    h('button', { class: 'leave', onclick: run(() => leaveFromHome(code, Boolean(p?.view))) }, 'Leave game'),
+    h('button', { class: 'leave', title: 'Leave game', 'aria-label': 'Leave game', onclick: run(() => leaveFromHome(code, Boolean(p?.view))) }, 'x'),
   );
 }
 
