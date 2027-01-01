@@ -76,8 +76,9 @@ function h(tag, attrs, ...kids) {
 }
 
 const run = (fn) => () => fn().catch((e) => setStatus(e.message));
+// During a game, messages sit beside the action buttons (a phone can't see the bottom of the table).
 const setStatus = (msg) => {
-  $('status').textContent = msg;
+  $($('table').hidden ? 'status' : 'action-msg').textContent = msg;
 };
 const standalone = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 const isIos = () => /iPhone|iPad|iPod/.test(navigator.userAgent);
@@ -771,6 +772,7 @@ async function send(move) {
     if (code !== S.code) return;
     if (move.type === 'declare') S.staged = [];
     S.sel.clear();
+    freshIds = new Set(); // the gold "drawn" ring lasts until your next action
     saveStaged();
     setStatus('');
     setPayload(p);
@@ -793,7 +795,7 @@ function group() {
   const cards = S.payload.view.hand.filter((c) => S.sel.has(c.id));
   const rules = S.payload.view.rules ?? {};
   const pair = rules.fivePairs && identicalPair(cards);
-  if (!pair && !validMeld(cards, rules)) return setStatus('Those cards are not a valid set or run');
+  if (!pair && !validMeld(cards, rules)) return setStatus('Sets need one rank. Runs need consecutive ranks of one suit.');
   S.staged.push([...S.sel]);
   S.sel.clear();
   saveStaged();
@@ -814,6 +816,11 @@ function declare() {
   if (left.length !== 1) return setStatus('Group all cards but one before declaring');
   if (v.declarer !== null) return send({ type: 'discard', card: left[0].id }); // going out after someone else declared
   const pairs = S.staged.filter((g) => g.length === 2).length;
+  // Declaring cannot be undone, so one preview with one confirm, not a generic "Are you sure?".
+  const preview = pairs
+    ? 'Five pairs: discard your last card and take the Bukharo. Scores +100.'
+    : `Declare: lay down ${S.staged.flat().length} cards, discard your last card, take the Bukharo. Scores +100.`;
+  if (!confirm(`${preview}\n\nThis cannot be undone.`)) return;
   if (pairs) return send({ type: 'fivePairs', melds: S.staged, discard: left[0].id }); // five pairs picks up the Bukharo
   send({ type: 'declare', melds: S.staged, discard: left[0].id });
 }
@@ -1195,6 +1202,29 @@ function renderGame() {
   $('discard').disabled = !(canAct && S.sel.size === 1 && (loose.length > 1 || (declared && opened)));
   $('pass').hidden = !(playing && v.canPass);
   $('group').hidden = $('declare').hidden = !$('pass').hidden; // unusable then, and five buttons do not fit a phone
+  // Five pairs is a second route through Declare, so it gets its own label and line.
+  $('declare').textContent = pairsStaged === 5 && !declared ? 'Five pairs' : 'Declare';
+  // One line: why the buttons are off, or the next step.
+  const pairsReady = pairsStaged === 5 && !declared && !$('declare').disabled;
+  $('hint').textContent = !playing
+    ? ''
+    : !myTurn
+      ? 'Wait for your turn'
+      : !canAct
+        ? 'Draw or take the pile first'
+        : !$('group').disabled || !$('discard').disabled || !$('meld').disabled
+          ? ''
+          : pairsReady
+            ? 'Five pairs: discard one card to take the Bukharo'
+            : !$('declare').disabled
+              ? 'Tap Declare to lay down and take the Bukharo'
+              : loose.length === 1 && !declared
+                ? 'Declaring needs two runs first'
+                : S.sel.size === 0
+                  ? 'Select cards to group, or one to discard'
+                  : selCards.length === 2
+                    ? 'Pick a third card to group, or deselect one to discard'
+                    : 'Those cards do not form a set or run';
   renderSummary(v, me, names, others);
   fanfare(v, names, me);
 }
