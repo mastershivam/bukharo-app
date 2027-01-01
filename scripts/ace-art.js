@@ -1,4 +1,4 @@
-// The four aces: a white card with a ruled frame and corner scrollwork, and a large suit filled with engraved
+// The four aces: a white card with corner scrollwork, and a large suit filled with engraved
 // ornament (pinstripes, volutes and leaves, mirrored left to right). Original artwork for this app.
 const W = '#ffffff';
 const INKS = { black: '#131216', red: '#b90f2b' };
@@ -80,8 +80,7 @@ const flourish = (turn, ink) =>
   `<g transform="${turn}"><path d="M62 7H85V30C83 25 78 25 78 29C78 32 82 32 82 29.500M85 22C80 22 77 19 78 15C79 11 84 12 83 16C82.500 18 80 17.500 80.500 15.500M62 7C67 9 67 14 71 15C75 16 77 13 75 10.500C73 9 71 11 72.500 12.500M71 15C70 19 73 22 76 21" stroke="${ink}" stroke-width=".9" fill="none" stroke-linecap="round"/>
 <path d="M85 7C79 7 74 9 73 7.500C77 12 80 10 81 12C82 15 80 19 85 26C83 19 85 13 85 7Z" fill="${ink}"/></g>`;
 
-const frame = (ink) => `<rect x="4" y="4" width="84" height="124" fill="none" stroke="${ink}" stroke-width="1.100"/><rect x="7" y="7" width="78" height="118" fill="none" stroke="${ink}" stroke-width=".4"/>
-${flourish('', ink)}${flourish('translate(92 132) scale(-1 -1)', ink)}${flourish('translate(0 132) scale(1 -1)', ink)}`;
+const frame = (ink) => `${flourish('', ink)}${flourish('translate(92 132) scale(-1 -1)', ink)}${flourish('translate(0 132) scale(1 -1)', ink)}`;
 
 // The foot under a spade or club.
 const foot = (ink) => `<path d="M46 88C47.500 100 52 108 62 115H30C40 108 44.500 100 46 88Z" fill="${ink}"/>
