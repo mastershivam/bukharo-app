@@ -1,7 +1,7 @@
-// Draws the A, J, Q, K and JK card artwork into public/art/. Original figures and dragons, made for this app.
+// Draws the A, J, Q, K and JK card artwork into public/art/. Original figures and ornament, made for this app.
 // Run after editing: node scripts/court-art.js
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { dragonAce } from './dragon-art.js';
+import { aceArt } from './ace-art.js';
 
 const W = '#ffffff';
 const SKIN = '#fbf1ea';
@@ -115,7 +115,7 @@ mkdirSync(out, { recursive: true });
 for (const [s, d] of Object.entries(SUITS)) {
   const red = s === 'H' || s === 'D';
   const [color, deep, tint] = red ? ['#dc1836', '#7a0a1e', '#f6d9dc'] : ['#4a4852', '#141317', '#dedcda'];
-  writeFileSync(new URL(`A${s}.svg`, out), svg(color, deep, dragonAce(s, SUITS[s])));
+  writeFileSync(new URL(`A${s}.svg`, out), svg(color, deep, aceArt(s, SUITS[s])));
   for (const [rank, figure] of [['J', jack], ['Q', queen], ['K', king]])
     writeFileSync(new URL(`${rank}${s}.svg`, out), svg(color, deep, backdrop(d, tint) + figure()));
 }
