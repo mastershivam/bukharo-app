@@ -88,7 +88,7 @@ bukharo/
 │   ├── style.css    Styles, including the 3D table.
 │   ├── dashboard.html  Password-protected metrics page.
 │   ├── sw.js        Service worker: push and notification click.
-│   ├── manifest.webmanifest, icon.png  Home Screen install.
+│   ├── manifest.webmanifest, icon.png  Home Screen install. Every page (index, privacy, terms, dashboard) links this same icon.
 ├── test/
 │   ├── rules.test.js  Rule tests (node:test).
 │   ├── log.test.js    Metrics tests.
