@@ -124,13 +124,14 @@ const LAYOUTS = {
   10: [...SIDES(0, 1 / 3, 2 / 3, 1), [0, 1 / 6], [0, 5 / 6]],
 };
 
-// Pips in the lower half are upside down, as on a printed card.
+// Pips in the lower half are upside down, as on a printed card. Every pip stays in the middle third of the width
+// (x 32 to 60), clear of the corners however wide "10" is drawn, and no two pips touch (test/art.test.js).
 const pips = (rank, d, fill) => {
-  const [w, h] = rank <= 3 ? [19, 22] : rank <= 6 ? [15, 18] : [13, 15.5];
+  const [w, h] = rank <= 3 ? [19, 22] : rank <= 7 ? [10, 14] : [10, 12.5];
   const body = LAYOUTS[rank]
     .map(([col, row]) => {
       const turn = row > 0.5 ? ' rotate(180)' : '';
-      return `<path d="${d}" fill="${fill}" transform="translate(${(rank === 10 ? 49 : 46) + col * 11.5} ${+(24 + row * 84).toFixed(2)})${turn} scale(${w / 2} ${h / 2})"/>`;
+      return `<path d="${d}" fill="${fill}" transform="translate(${46 + col * 8.5} ${+(16 + row * 100).toFixed(2)})${turn} scale(${w / 2} ${h / 2})"/>`;
     })
     .join('');
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 92 132">${body}</svg>\n`;

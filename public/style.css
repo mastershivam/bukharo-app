@@ -487,6 +487,8 @@ tr.total th { font-size: 1.05rem; font-weight: 600; }
 .card.face.pips .idx.low { top: auto; left: auto; right: 2px; bottom: 2px; rotate: 180deg; }
 .card.face.pips b { font-size: 0.8rem; letter-spacing: -0.08em; }
 .card.face.pips i { font-size: 0.7rem; line-height: 1; }
+/* "10" is drawn condensed, as on a printed card, so it stays clear of the pips */
+.card.face.ten b { letter-spacing: -0.12em; margin-right: -0.12em; scale: 0.8 1; }
 /* on the table the cards are small: one corner only, and the pips move right to clear it */
 .meld .card.face.pips > img { left: 5px; }
 .meld .card.face.pips .idx.low { display: none; }
