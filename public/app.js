@@ -230,7 +230,17 @@ async function syncAccount() {
   renderAccount();
   if (!localStorage.getItem('bukharo.session')) return;
   try {
-    const { games } = await api('GET', '/api/me');
+    const { games, name } = await api('GET', '/api/me');
+    // A device with no name takes the account's saved name, so stats and the home list work after sign-in.
+    if (name) {
+      localStorage.setItem('bukharo.accountName', name);
+      if (!S.name) {
+        S.name = name;
+        localStorage.setItem('bukharo.name', name);
+        $('name').value = name;
+        $('join-name').value = name;
+      }
+    }
     const fresh = games.filter((c) => !S.games.includes(c));
     if (fresh.length) {
       S.games.push(...fresh);
@@ -1468,6 +1478,11 @@ function init() {
   };
   $('name').addEventListener('input', saveTypedName);
   $('join-name').addEventListener('input', saveTypedName);
+  // When signed in, a name typed on the home screen is saved to the account, so other browsers get it too.
+  $('name').addEventListener('change', (e) => {
+    const n = e.target.value.trim();
+    if (n && localStorage.getItem('bukharo.session')) api('POST', '/api/me/name', { name: n }).catch((err) => setStatus(err.message));
+  });
   $('invite').onclick = run(invite);
   $('joinbtn').onclick = run(joinByCode);
   $('accept').onclick = run(acceptJoin);

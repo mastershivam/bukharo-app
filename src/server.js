@@ -251,8 +251,8 @@ async function account(request, env, url) {
     return json({ ok: true });
   }
   if (url.pathname === '/api/me' && request.method === 'GET') {
-    const { games } = await call('acct/games', { sub: session.sub });
-    return json({ name: session.name, games });
+    const { games, name } = await call('acct/games', { sub: session.sub });
+    return json({ name: name || session.name, games });
   }
   if (url.pathname === '/api/me/stats' && request.method === 'GET') {
     const { games } = await call('acct/games', { sub: session.sub });
@@ -276,6 +276,13 @@ async function account(request, env, url) {
       throw new HttpError(400, 'Bad game code');
     }
     await call('acct/add-games', { sub: session.sub, codes, joined: body.joined === true });
+    return json({ ok: true });
+  }
+  if (url.pathname === '/api/me/name' && request.method === 'POST') {
+    const body = await readBody(request);
+    const name = typeof body.name === 'string' ? body.name.trim() : '';
+    if (!name || name.length > 20) throw new HttpError(400, 'Enter a name, 1 to 20 characters');
+    await call('acct/name', { sub: session.sub, name });
     return json({ ok: true });
   }
   if (url.pathname === '/api/me/games/remove' && request.method === 'POST') {
@@ -609,7 +616,12 @@ export class Index extends DurableObject {
       }
       if (op === 'acct/games') {
         const { sub } = await request.json();
-        return json({ games: (await this.ctx.storage.get(`acct:${sub}`)) ?? [] });
+        return json({ games: (await this.ctx.storage.get(`acct:${sub}`)) ?? [], name: (await this.ctx.storage.get(`name:${sub}`)) ?? null });
+      }
+      if (op === 'acct/name') {
+        const { sub, name } = await request.json();
+        await this.ctx.storage.put(`name:${sub}`, name);
+        return json({ ok: true });
       }
       throw new HttpError(404, 'Not found');
     } catch (e) {
