@@ -48,7 +48,7 @@ Mozilla, Windows) ◀────────────────│   "chal
 - **Table chat.** On the table screen only, a Chat button opens a message list and a text box. Messages are up to 200 characters. A red bubble with the unread count flashes on the Chat button when another player has written since the chat was last opened. While the bubble shows, the table header (`#game-top`, class `pinned`) sticks to the top of the screen so it stays visible when scrolling. Chat never sends a push notification. The newest 50 messages come back with each poll; every message is also written to the game log.
 - **Service worker (`public/sw.js`).** Shows a generic "Your game has an update" notification for each push. Tapping the notification focuses or opens the app. Opening a game (`openGame` in `public/app.js`) closes all of the app's notifications in the notification center. A push that means it is now this player's turn carries only `{"turn":true}`, encrypted for the device (RFC 8291, `src/push.js`), and the service worker then sets the Home Screen badge to 1. No game data leaves the server through push.
 - **Push.** Web Push with VAPID keys, stored as Worker secrets. A push is skipped when the subscribed device has polled the game in the last 6 seconds, because the open app shows the change itself. The app tells the server as soon as it goes to the background, so its device stops counting as open at once. Each skip is logged as a `skip` entry with reason `open`. Presence is kept per push endpoint in memory, so another device under the same name does not suppress the push. Only push services on a fixed host list are accepted as subscription endpoints.
-- **Dashboard (`public/dashboard.html`).** Reads `/api/dashboard`, which needs `APP_PASSWORD` to be set. It shows totals and a table of every indexed game, with a per-game view.
+- **Dashboard (`public/dashboard.html`).** Reads `/api/dashboard`, which needs `APP_PASSWORD` to be set. It shows totals and a table of every indexed game, with a per-game view. It uses the game's dark felt palette (CSS variables in the page's `<style>`, no toggle).
 
 **Request flow for a move**
 
@@ -86,7 +86,7 @@ bukharo/
 │   ├── index.html   Single page: home, join, game, password gate, install help.
 │   ├── app.js       Client: API calls, rendering, drag and drop, animations, polling.
 │   ├── style.css    Styles, including the 3D table.
-│   ├── dashboard.html  Password-protected metrics page.
+│   ├── dashboard.html  Password-protected metrics page (dark felt theme, matches the game).
 │   ├── sw.js        Service worker: push and notification click.
 │   ├── manifest.webmanifest, icon.png, icon-192.png  Home Screen install (192 and 512 px icons; Chrome's install criteria want 192). Every page (index, privacy, terms, dashboard) links this same icon.
 ├── test/

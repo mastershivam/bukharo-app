@@ -7,14 +7,15 @@
 <link rel="icon" href="/icon.png">
 <link rel="apple-touch-icon" href="/icon.png">
 <style>
-  :root { --ink:#1d1d1f; --muted:#6e6e73; --line:#d2d2d7; --bg:#f5f5f7; --card:#fff; --accent:#0b5cad; }
+  /* Same dark felt palette as the game (style.css), dark by default. */
+  :root { --ink:#f7f4ea; --muted:rgba(247,244,234,0.72); --line:rgba(255,255,255,0.14); --bg:#0f4430; --card:rgba(0,0,0,0.28); --accent:#e9c46a; --felt-deep:#0a3224; color-scheme:dark; }
   * { box-sizing: border-box; }
-  body { margin:0; font:14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color:var(--ink); background:var(--bg); }
-  header { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:16px 24px; background:var(--card); border-bottom:1px solid var(--line); position:sticky; top:0; }
+  body { margin:0; font:14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color:var(--ink); background:radial-gradient(ellipse at 50% 0%, #1b6749 0%, var(--bg) 60%, var(--felt-deep) 100%) fixed; min-height:100vh; }
+  header { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:16px 24px; background:var(--felt-deep); border-bottom:1px solid var(--line); position:sticky; top:0; }
   h1 { font-size:18px; margin:0; }
   h2 { font-size:15px; margin:0 0 10px; }
   main { padding:20px 24px 40px; max-width:1200px; margin:0 auto; }
-  button { font:inherit; padding:6px 12px; border:1px solid var(--line); border-radius:6px; background:var(--card); cursor:pointer; }
+  button { font:inherit; padding:6px 12px; border:1px solid var(--line); border-radius:6px; background:var(--card); color:var(--ink); cursor:pointer; }
   button:hover { border-color:var(--accent); color:var(--accent); }
   #status { color:var(--muted); }
   .tiles { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:12px; margin-bottom:20px; }
@@ -26,8 +27,8 @@
   th, td { text-align:left; padding:7px 8px; border-bottom:1px solid var(--line); white-space:nowrap; }
   th { color:var(--muted); font-weight:500; font-size:12px; }
   tr.click { cursor:pointer; }
-  tr.click:hover td { background:#f0f6fc; }
-  tr.sel td { background:#e6f0fb; }
+  tr.click:hover td { background:rgba(233,196,106,0.08); }
+  tr.sel td { background:rgba(233,196,106,0.16); }
   .click-cell { cursor:pointer; color:var(--accent); }
   .click-cell:hover { text-decoration:underline; }
   .tile.click { cursor:pointer; }
