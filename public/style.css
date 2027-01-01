@@ -92,7 +92,8 @@ a { color: var(--gold); }
 
 /* home */
 .games { list-style: none; padding: 0; margin: 0; }
-.game { margin: 8px 0; }
+.game { margin: 8px 0; position: relative; }
+.game .gbtn { padding-right: 46px; }
 .gbtn {
   width: 100%;
   min-height: 64px;
@@ -103,7 +104,8 @@ a { color: var(--gold); }
 }
 .gbtn .st { font-weight: 400; color: #444; }
 .gbtn small { font-weight: 400; color: #666; }
-.leave { margin: 4px 0 8px; font-size: 0.9em; }
+/* The x sits on the card's top-right corner, inside the card. */
+.leave { position: absolute; top: 8px; right: 8px; margin: 0; width: 32px; height: 32px; min-height: 0; padding: 0; line-height: 1; font-size: 16px; border-radius: 50%; }
 
 /* game table */
 .top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
