@@ -276,6 +276,7 @@ const shown = (n) => (n == null ? '–' : String(n));
 // Stats for the signed-in account, as the name this device plays under.
 async function renderMe() {
   const signedIn = Boolean(localStorage.getItem('bukharo.session'));
+  $('st-sync').textContent = signedIn ? "Your games sync to all devices you're signed in on." : 'Your games stay on this device.';
   $('me-out').hidden = signedIn;
   $('me-body').hidden = !signedIn;
   $('me-name').textContent = localStorage.getItem('bukharo.accountName') || 'Your account';
