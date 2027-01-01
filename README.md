@@ -240,7 +240,7 @@ The player with the highest score wins the hand and gets one hand won. **If two 
 Chosen when a game is invited, all off by default. Each can be turned on alone or with the others. The server applies them (`normRules` in `src/rules.js`).
 
 - **Jokers (`jokerA`):** the 2 of spades and 7 of diamonds in every deck are wild. Each keeps its own face and value, shown with a joker mark. A run that contains one is impure, so it does not count toward the two runs.
-- **Two jokers per deck (`jokerB`):** two extra JOKER cards per deck, wild, counted as 10 points. A run with one is still pure. The deck grows, so the stock is larger.
+- **Two unique jokers per deck (`jokerB`):** two extra JOKER cards per deck, wild, counted as 10 points. A run with one is still pure. The deck grows, so the stock is larger.
 - **Around the house (`wrap`):** a run may wrap past the ace, for example K-A-2 or Q-K-A-2-3. A run holds at most 13 cards (a whole suit). A wrapped run is pure.
 - **Five pairs (`fivePairs`):** on your turn, after you draw, lay down five pairs of identical cards (same rank and suit), with any other valid groups. Discard one card and pick up the Bukharo as your 13-card hand, then lay down from it as after a declaration. It scores +100. It is the hand's declaration (only one per hand), it needs no two runs, and it does not end the hand. Later identical cards can be added to one of these pairs; no other identical pairs can be laid down.
 
