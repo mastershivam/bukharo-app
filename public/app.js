@@ -86,6 +86,7 @@ const show = (id) => {
   if (S.locked) id = 'gate';
   for (const s of ['gate', 'home', 'join', 'game', 'me']) $(s).hidden = s !== id;
   $('install').hidden = standalone() || (id !== 'home' && id !== 'join');
+  $('site-footer').hidden = id !== 'home';
   renderNotify();
 };
 
