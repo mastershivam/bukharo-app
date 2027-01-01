@@ -5,6 +5,7 @@ import { isOpen, markAway, markSeen } from './presence.js';
 import { cleanChat, appendChat, chatFresh, CHAT_TTL_MS } from './chat.js';
 import { encryptPayload } from './push.js';
 import { freeSeat, mergeAccountGames, leaveAccountGame } from './leave.js';
+import { gameStats, accountStats } from './stats.js';
 import { cbor, derToRaw, unb64, b64url } from './webauthn.js';
 
 const ALPHABET = 'abcdefghijklmnopqrstuvwxyz0123456789';
@@ -253,6 +254,21 @@ async function account(request, env, url) {
     const { games } = await call('acct/games', { sub: session.sub });
     return json({ name: session.name, games });
   }
+  if (url.pathname === '/api/me/stats' && request.method === 'GET') {
+    const { games } = await call('acct/games', { sub: session.sub });
+    // Each game is read as the name the device plays under; a game without that name in it adds nothing.
+    const name = url.searchParams.get('name') || session.name;
+    const found = await Promise.all(
+      games.map(async (code) => {
+        const res = await env.GAME.get(env.GAME.idFromName(code)).fetch('https://game/accountStats', {
+          method: 'POST',
+          body: JSON.stringify({ name }),
+        });
+        return res.ok ? (await res.json()).stats : null;
+      }),
+    );
+    return json({ name, stats: accountStats(found), games: games.length });
+  }
   if (url.pathname === '/api/me/games' && request.method === 'POST') {
     const body = await readBody(request);
     const codes = body.codes;
@@ -292,6 +308,7 @@ export class Game extends DurableObject {
         log: this.log,
         metrics: this.metrics,
         stats: this.stats,
+        accountStats: this.accountStats,
       };
       if (!Object.hasOwn(handlers, op)) throw new HttpError(404, 'Not found');
       return json(await handlers[op].call(this, body));
@@ -482,6 +499,14 @@ export class Game extends DurableObject {
     return { code: game.code, metrics: summarize(game, await this.entries()) };
   }
 
+  // Account page: this name's numbers in this game, or null when the name is not seated here.
+  async accountStats({ name }) {
+    const game = await this.need();
+    const seat = seatOf(game.names, name);
+    if (seat < 0) return { stats: null };
+    return { stats: gameStats(await this.entries(), game.names, seat) };
+  }
+
   // One at a time: notify() may rewrite the saved game.
   async notifyOthers(game, seat) {
     const s = game.state;
@@ -629,7 +654,7 @@ export default {
         throw new HttpError(401, 'Wrong password');
       }
       if (url.pathname === '/api/dashboard' && request.method === 'GET') return await dashboard(env);
-      if (url.pathname.startsWith('/api/auth/') || url.pathname === '/api/me' || url.pathname.startsWith('/api/me/games')) {
+      if (url.pathname.startsWith('/api/auth/') || url.pathname === '/api/me' || url.pathname.startsWith('/api/me/')) {
         return await account(request, env, url);
       }
       if (url.pathname === '/api/push/key' && request.method === 'GET') {
