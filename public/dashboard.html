@@ -260,6 +260,14 @@ function barChart(title, buckets, labelEvery = 1) {
     tip.textContent = `${b.title ?? b.label}: ${b.value}`;
     rect.append(tip);
     svg.append(rect);
+    const v = document.createElementNS(SVG_NS, 'text');
+    v.setAttribute('x', i * bw + bw / 2);
+    v.setAttribute('y', Math.max(base - h - 4, 10));
+    v.setAttribute('text-anchor', 'middle');
+    v.setAttribute('font-size', 12);
+    v.style.fill = 'var(--ink)';
+    v.textContent = b.value;
+    svg.append(v);
     if (i % labelEvery === 0) {
       const t = document.createElementNS(SVG_NS, 'text');
       t.setAttribute('x', i * bw + bw / 2);
