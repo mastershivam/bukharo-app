@@ -8,6 +8,7 @@ Add a line under "Not deployed yet" with every change. After a deploy, move thos
 - "Meld" is now "Lay down" (button, "On the table" area, how-to-play). The server still accepts the old `meld` move for devices on an older copy of the app.
 - Optional rules, chosen when a game is invited (all off by default): jokers (the 2 of spades and 7 of diamonds are wild), two jokers per deck, around the house (runs may wrap past the ace, up to 13 cards), and five pairs (lay down five identical pairs to pick up the Bukharo, +100, no two-run rule).
 - Jokers show a joker mark on their card face.
+- Table chat messages are deleted 30 days after they are sent, including their copies in the game log. A daily alarm does the deletion. Other log entries are kept.
 - Optional sign-in: Google (Google's button, ID token checked on the server) and passkeys. A signed-in player's games show on any browser where they sign in. Sign-in is not required; names still claim seats as before. A two-jokers-per-deck joker shows as JOKER and counts 10 points.
 
 

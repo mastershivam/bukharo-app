@@ -2,7 +2,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { newMatch, applyMove, viewFor, normRules } from './rules.js';
 import { summarize, logKey, overview } from './log.js';
 import { isOpen, markAway, markSeen } from './presence.js';
-import { cleanChat, appendChat } from './chat.js';
+import { cleanChat, appendChat, chatFresh, CHAT_TTL_MS } from './chat.js';
 import { encryptPayload } from './push.js';
 import { cbor, derToRaw, unb64, b64url } from './webauthn.js';
 
@@ -329,7 +329,7 @@ export class Game extends DurableObject {
     const seat = seatOf(game.names, name);
     if (seat < 0) throw new HttpError(403, 'Not a player in this game');
     markSeen(this.seenAt, endpoint, Date.now());
-    return { ...payload(game, seat), chat: (await this.ctx.storage.get('chat')) ?? [] };
+    return { ...payload(game, seat), chat: chatFresh((await this.ctx.storage.get('chat')) ?? [], Date.now()) };
   }
 
   async move({ name, move }) {
@@ -407,7 +407,26 @@ export class Game extends DurableObject {
     const msg = { id: seq, seat, name: game.names[seat], text: clean, at };
     const chat = appendChat((await this.ctx.storage.get('chat')) ?? [], msg);
     await this.ctx.storage.put({ chat, logSeq: seq, [logKey(seq)]: { seq, at, type: 'chat', seat, name: msg.name, ok: true, text: clean } });
+    if (!(await this.ctx.storage.getAlarm())) await this.ctx.storage.setAlarm(Date.now() + 86400e3); // daily sweep
     return { ok: true, id: seq };
+  }
+
+  // Daily sweep: deletes chat messages older than 30 days, both from the chat list and from the log.
+  // Other log entries are kept. The sweep runs again while any chat is left.
+  async alarm() {
+    const now = Date.now();
+    const chat = (await this.ctx.storage.get('chat')) ?? [];
+    const fresh = chatFresh(chat, now);
+    if (fresh.length !== chat.length) await this.ctx.storage.put('chat', fresh);
+    const stale = [];
+    let chatLeft = fresh.length > 0;
+    for (const [key, entry] of await this.ctx.storage.list({ prefix: 'log:' })) {
+      if (entry.type !== 'chat') continue;
+      if (now - entry.at >= CHAT_TTL_MS) stale.push(key);
+      else chatLeft = true;
+    }
+    for (let i = 0; i < stale.length; i += 128) await this.ctx.storage.delete(stale.slice(i, i + 128));
+    if (chatLeft) await this.ctx.storage.setAlarm(now + 86400e3);
   }
 
   // Appends one entry to the game log. Pass the game to save it in the same write.
