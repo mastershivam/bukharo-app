@@ -15,14 +15,6 @@
 <body>
 <main>
 
-  <div id="notify" class="card-note" hidden>
-    <p id="notify-text"></p>
-    <div class="row">
-      <button id="alerts" class="primary">Turn on</button>
-      <button id="later">Not now</button>
-    </div>
-  </div>
-
   <form id="gate" hidden>
     <h1>Bukharo</h1>
     <label>Password
@@ -32,19 +24,6 @@
   </form>
 
   <section id="home">
-    <section id="account" class="card-note">
-      <div id="acct-out" hidden>
-        <p>Signed in as <strong id="acct-name"></strong>. Your games show on any browser where you sign in.</p>
-        <button id="signout">Sign out</button>
-      </div>
-      <div id="acct-in">
-        <p class="muted">Optional: sign in to keep your games across browsers.</p>
-        <div id="g_id_onload" data-client_id="402933189559-37kqb8iobejln9tsfnpehn7k59ot5dps.apps.googleusercontent.com" data-callback="onGoogleCredential" data-auto_prompt="false"></div>
-        <div class="g_id_signin" data-type="standard" data-theme="outline" data-size="large"></div>
-        <div class="row"><button id="passkey-in">Sign in with a passkey</button> <button id="passkey-new">Create a passkey</button></div>
-        <p class="muted small"><a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a></p>
-      </div>
-    </section>
     <h1>Bukharo</h1>
     <p id="notify-status" class="notify-status"></p>
     <label>Your name
@@ -74,7 +53,7 @@
 
     <h2>Start a game</h2>
     <p class="muted">Type your name, pick the number of players, then tap Invite. Send the link to the others. No code needed.</p>
-    <div class="row">
+    <div class="start">
       <select id="players" aria-label="Number of players">
         <option value="2">2 players</option>
         <option value="3">3 players</option>
@@ -95,15 +74,37 @@
     <h2>Join a game</h2>
     <p class="muted">Someone sent you a link? Paste it here and tap Join.</p>
     <div class="row">
-      <input id="joincode" placeholder="Paste the invite link" aria-label="Invite link or game code" autocapitalize="off" autocorrect="off" spellcheck="false">
+      <input id="joincode" placeholder="Paste the invite link" aria-label="Invite link" autocapitalize="off" autocorrect="off" spellcheck="false">
       <button id="joinbtn">Join</button>
     </div>
 
     <h2 id="h-myturn" hidden>My turn</h2>
     <ul id="myturn" class="games"></ul>
-    <h2 id="h-theirturn" hidden>Their turn</h2>
+    <h2 id="h-theirturn" hidden>Waiting on others</h2>
     <ul id="theirturn" class="games"></ul>
     <p id="nogames" class="muted">No games yet. Start one above.</p>
+
+    <div id="notify" class="card-note" hidden>
+      <p id="notify-text"></p>
+      <div class="row">
+        <button id="alerts" class="primary">Turn on</button>
+        <button id="later">Not now</button>
+      </div>
+    </div>
+
+    <section id="account" class="card-note">
+      <div id="acct-out" hidden>
+        <p>Signed in as <strong id="acct-name"></strong>. Your games show on any browser where you sign in.</p>
+        <button id="signout">Sign out</button>
+      </div>
+      <div id="acct-in">
+        <p class="muted">Optional: sign in to keep your games across browsers.</p>
+        <div id="g_id_onload" data-client_id="402933189559-37kqb8iobejln9tsfnpehn7k59ot5dps.apps.googleusercontent.com" data-callback="onGoogleCredential" data-auto_prompt="false"></div>
+        <div class="g_id_signin" data-type="standard" data-theme="outline" data-size="large"></div>
+        <div class="row"><button id="passkey-in">Sign in with a passkey</button> <button id="passkey-new">Create a passkey</button></div>
+        <p class="muted small"><a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a></p>
+      </div>
+    </section>
   </section>
 
   <section id="join" hidden>
@@ -194,7 +195,6 @@
 
   <p id="status" role="status"></p>
 </main>
-<script src="https://accounts.google.com/gsi/client" async defer></script>
 <script src="/app.js" defer></script>
 </body>
 </html>

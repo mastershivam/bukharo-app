@@ -4,6 +4,7 @@ Add a line under "Not deployed yet" with every change. After a deploy, move thos
 
 ## Not deployed yet
 
+- UX review fixes: the optional-rule checkboxes are normal-size boxes with their text on the same row; "Start a game" stacks (players, rules, full-width Invite); the Google sign-in script loads after its callback exists (fixes "callback is not a function"), and its button has reserved height so it no longer sits on top of the text; the turn alerts and sign-in cards moved below the game lists; "Their turn" is "Waiting on others", each row says "Waiting for <name>" and the code is labelled "Game code".
 - The rule against throwing back a card you just picked up from a one-card pile is removed. Putting it straight back is a free pass.
 - "Meld" is now "Lay down" (button, "On the table" area, how-to-play). The server still accepts the old `meld` move for devices on an older copy of the app.
 - Optional rules, chosen when a game is invited (all off by default): jokers (the 2 of spades and 7 of diamonds are wild), two jokers per deck, around the house (runs may wrap past the ace, up to 13 cards), and five pairs (lay down five identical pairs to pick up the Bukharo, +100, no two-run rule).
