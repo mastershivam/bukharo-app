@@ -159,6 +159,8 @@ window.onGoogleCredential = async (resp) => {
 async function finishSignIn({ token, name }) {
   localStorage.setItem('bukharo.session', token);
   localStorage.setItem('bukharo.accountName', name);
+  // A name already typed on this device goes to the account at sign-in.
+  if (S.name) await api('POST', '/api/me/name', { name: S.name }).catch(() => {});
   // Send this browser's games up first, so the pull below does not drop them.
   await linkGames(S.games).catch((e) => setStatus(`Could not link this device's games: ${e.message}`));
   await syncAccount();
