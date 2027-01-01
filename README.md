@@ -202,6 +202,7 @@ Declaring is the first time a hand opens up. On your turn, after you have drawn 
 
 - You lay down every card in hand except one, as valid groups (with the two-run rule), and discard the last card.
 - You score **+100** straight away.
+- Before it goes through, the app shows one confirm that previews the lay down, the discard and the +100 (client only; the rules are unchanged).
 - You pick up the extra pile as your new hand (13 cards), and your turn continues. You must lay down from those cards and then end the turn, either by discarding or by **passing**. Passing is allowed only in that declaring turn, because the declaring discard already ended the lay-down.
 - **Only one declaration per hand.** After it, every player may lay down and add on their own turns, before or after drawing. The five pairs rule counts as this declaration.
 
@@ -257,12 +258,12 @@ Chosen when a game is invited, all off by default. Each can be turned on alone o
 - You see your own hand, the discard pile, all groups on the table, the number of cards each player holds, the stock count, and whether the extra pile is still there.
 - You don't see other players' hands, the stock or the extra pile.
 - Each player's own card order is set by drag and drop (client only). Hands are never sorted automatically.
-- Cards you draw during a hand get a gold ring (`.card.fresh` in `public/style.css`, set by `renderGame` in `public/app.js`) so you can spot them. The ring stays until you play the card or a new hand is dealt; a new deal clears it. It is client only and changes no rules.
+- Cards you draw during a hand get a gold ring (`.card.fresh` in `public/style.css`, set by `renderGame` in `public/app.js`) so you can spot them. The ring stays until your next action (a draw, a discard, a lay down, and so on) or a new hand is dealt; a new deal clears it. It is client only and changes no rules.
 - Declaring and finishing cards are shown face down (`downCard`) until the turn or the hand moves on.
 
 ### Refused moves
 
-Any rule above that is broken is refused with a message, and the refusal is logged. The state does not change.
+Any rule above that is broken is refused with a message, and the refusal is logged. The state does not change. On the table, the message shows in the line just above the action buttons (`#action-msg`), not at the bottom of the page. Under it, a hint (`#hint`, set by `renderGame`) says why Group, Declare, Lay down or Discard is off, or what the next step is. Five pairs has its own button label ("Five pairs") and hint line.
 
 ## Keeping this file current
 

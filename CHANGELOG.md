@@ -4,6 +4,7 @@ Add a line under "Not deployed yet" with every change. After a deploy, move thos
 
 ## Not deployed yet
 
+- Design review: the table's refusal messages sit above the action buttons, a hint line says why Group, Declare, Lay down or Discard is off, five pairs has its own Declare label, Declare asks one confirm with a preview, staged groups sit above the hand, the fresh-card ring clears on your next action, the set/run error names the rule, and the stylesheet takes the elevated surfaces (one panel colour, hairlines, tabular figures, drawn accordion chevrons, focus rings, reduced-motion) while keeping the home header, leave button, account page and Google button.
 - A name typed on the home screen while signed in is saved to the account (`POST /api/me/name`), and a device with no name takes the account's saved name on sign-in. Typed names save as you type.
 - The "Your account" button moved to the top right of the home screen, next to the title, when signed in.
 - Seat name: one name for all games. Sign-in sends a name already typed on the device to the account, so the account's name is the one that matches seats.

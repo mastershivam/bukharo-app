@@ -205,13 +205,16 @@
       <h3>On the table <small>tap one with cards selected to add</small></h3>
       <div id="my-melds" class="melds"></div>
 
-      <h3>Your hand <small>drag, or Alt+←/→ with a card focused</small></h3>
-      <div id="hand" class="hand"></div>
-
-      <!-- below the hand, so grouping cards does not push the hand under the buttons -->
+      <!-- staged groups sit right above the hand, where the selection is -->
       <h3>Staged groups <small>tap one to ungroup</small></h3>
       <div id="staged" class="melds"></div>
 
+      <h3>Your hand <small>drag, or Alt+←/→ with a card focused</small></h3>
+      <div id="hand" class="hand"></div>
+
+      <!-- refusals and the reason a button is off sit beside the buttons -->
+      <p id="action-msg" class="action-msg" role="status"></p>
+      <p id="hint" class="hint"></p>
       <div class="actions">
         <button id="group">Group</button>
         <button id="declare">Declare</button>
