@@ -103,6 +103,7 @@ a { color: var(--gold); }
 }
 .gbtn .st { font-weight: 400; color: #444; }
 .gbtn small { font-weight: 400; color: #666; }
+.leave { margin: 4px 0 8px; font-size: 0.9em; }
 
 /* game table */
 .top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }

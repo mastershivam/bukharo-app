@@ -37,9 +37,9 @@ Mozilla, Windows) ◀────────────────│   "chal
 
 - **Worker (`src/server.js`).** The only entry point. Static files come from `public/` through the `[assets]` binding in `wrangler.toml`. Requests under `/api/` are handled in code. When `APP_PASSWORD` is set, every `/api/` request must send it in the `x-password` header; the check uses a constant-time compare.
 - **Game Durable Object (`Game` class).** One object per game code (`idFromName(code)`). It is the single writer for its game: it loads the state, applies one move through `rules.js`, saves the new state and a log entry in one write, and sends push notifications. All game state lives in its storage.
-- **Index Durable Object (`Index` class).** A single object named `all`. Each new game adds a `code:<code>` key so the dashboard can list games. Games created before the index existed are not listed. It also holds the sign-in data: `sess:<token>` (a signed-in session, kept 30 days), `acct:<account>` (the game codes an account plays, newest first, up to 200), `pk:<credential id>` (a passkey's public key and owner) and `chal:<challenge>` (a passkey challenge, valid 5 minutes and used once).
+- **Index Durable Object (`Index` class).** A single object named `all`. Each new game adds a `code:<code>` key so the dashboard can list games. Games created before the index existed are not listed. It also holds the sign-in data: `sess:<token>` (a signed-in session, kept 30 days), `acct:<account>` (the game codes an account plays, newest first, up to 200), `left:<account>` (game codes the account left; a sign-in sync does not add these back, and a join by invite clears them), `pk:<credential id>` (a passkey's public key and owner) and `chal:<challenge>` (a passkey challenge, valid 5 minutes and used once).
 - **Sign-in (optional).** Two ways in, both optional. **Google:** the client gets a Google ID token from Google's button, and the Worker checks its signature against Google's published keys, its issuer, its audience (`GOOGLE_CLIENT_ID`) and its expiry. **Passkeys:** WebAuthn with ES256 keys, discoverable credentials and no attestation check. Either way the Worker returns a random session token, which the app keeps in `localStorage` and sends as `x-session`. A signed-in player's games show on any browser they sign in on. On sign-in the app first sends this browser's game codes to `/api/me/games` (so games made before signing in are linked to the account), then pulls the account's codes from `/api/me`. Each new game (create, join by link or join by code) is recorded with `/api/me/games` as it is made; if that save fails the app shows a message saying the game is on this device only. Without sign-in, games are known only in the browser that made them.
-- **Home screen (`public/index.html`).** In order: a collapsed "How to play" accordion (`<details>`, static text summarising section 3 of this file; no script), "Start a game" (name, number of players, the optional rules, and a full-width Invite that shares the invite link; no code is needed to start) and "Join a game" (paste the invite link, then Join), each a collapsed accordion (`<details>`, closed by default), then "My turn" and "Waiting on others" lists (each row says whose turn it is), then the turn-alerts card and the sign-in panel (Google button, passkey buttons, and Sign out once signed in). Both bottom cards are optional and sit below the games. Joining through a shared link opens the join page, where the player enters a name and taps Accept.
+- **Home screen (`public/index.html`).** In order: a collapsed "How to play" accordion (`<details>`, static text summarising section 3 of this file; no script), "Start a game" (name, number of players, the optional rules, and a full-width Invite that shares the invite link; no code is needed to start) and "Join a game" (paste the invite link, then Join), each a collapsed accordion (`<details>`, closed by default), then "My turn" and "Waiting on others" lists (each row says whose turn it is; each row has a "Leave game" button under it, which asks "Are you sure..." and warns that a reinvite is needed to rejoin; `leaveFromHome` in `public/app.js`), then the turn-alerts card and the sign-in panel (Google button, passkey buttons, and Sign out once signed in). Both bottom cards are optional and sit below the games. Joining through a shared link opens the join page, where the player enters a name and taps Accept.
 - **Google sign-in loading.** `public/app.js` loads Google's script (`accounts.google.com/gsi/client`) itself, at the end of the file, after `window.onGoogleCredential` is defined. On load it calls `google.accounts.id.initialize` with the client ID and the callback, then draws the button into `#g-signin` with `renderButton`, at the card's width (200 to 400 px, redrawn on resize). The container uses `color-scheme: light`, so the Google iframe has no opaque white square behind it on the dark page. The script tag is no longer in the HTML.
 - **Home Screen badge.** The app sets the app icon badge (Badging API, iOS 16.4 and later, installed app only) to the number of games waiting on this player. It is set whenever the home list or a game is polled. The service worker sets it to 1 on a turn push, and the next poll corrects it. Subscriptions made before this change have no keys, so their turn pushes do not set the badge until the app re-subscribes on its next load.
 - **Client (`public/`).** Plain JavaScript with no build step. It stores the player's name, games, alert setting, card order, staged groups and each game's chat read position in `localStorage`, and renders the table from the server's view of the game. It polls the game every 4 seconds while the page is visible. Server text is only set with `textContent`.
@@ -77,6 +77,7 @@ bukharo/
 │   ├── log.js       Pure helpers: per-game metrics and dashboard totals from the log.
 │   ├── presence.js  Pure helpers: whether a push endpoint has polled recently (open-app check).
 │   ├── chat.js      Pure helpers for table chat: 1 to 200 characters, keeps the newest 50.
+│   ├── leave.js     Pure helpers for leaving: free a seat before the match starts; account tombstones for left games.
 │   ├── push.js      Pure helper: encrypts the turn payload for a push subscription (RFC 8291).
 │   └── server.js    Worker routing, the Game and Index Durable Objects, push sending.
 ├── public/
@@ -107,6 +108,7 @@ bukharo/
 - `src/log.js` exports `logKey`, `summarize` and `overview`. It only reads state and log entries.
 - `src/presence.js` exports `ACTIVE_MS` (6 seconds), `markSeen`, `markAway` and `isOpen`. Presence is keyed by push endpoint, so it is per device.
 - `src/chat.js` exports `cleanChat`, `appendChat`, `CHAT_MAX_CHARS` (200) and `CHAT_KEEP` (50).
+- `src/leave.js` exports `freeSeat` (clears a player's name and push subscription before the match starts; refuses once `state` exists), `mergeAccountGames` (merges codes into an account, skipping left ones unless the join is by invite) and `leaveAccountGame`.
 - `src/push.js` exports `encryptPayload` and `unb64`. `pushTo` uses them only for turn pushes.
 - `src/webauthn.js` exports `b64url`, `unb64`, `cbor` and `derToRaw`. Used by passkey sign-in only.
 - `src/server.js` holds the `Game` and `Index` classes and the default `fetch` handler. Operations on a game are: `create`, `join`, `get`, `move`, `subscribe`, `log`, `metrics`, and `stats` (dashboard only, reached through the Worker after the password check).
@@ -126,6 +128,8 @@ bukharo/
 | `POST /api/games` | Create a game. Body: `{ name, players, rules }`, players 2 to 6. `rules` is optional: `{ jokerA, jokerB, wrap, fivePairs }`, all off by default. Returns `{ code }`. |
 | `GET /api/games/<code>?name=&endpoint=` | Current view for that player, plus `chat` (the newest 50 messages). `endpoint` is the device's push endpoint, optional; if sent, it records that the device has the app open. |
 | `POST /api/games/<code>/join` | Join with `{ name }`. Rejoining with the same name returns the same seat. The last join starts the match. |
+| `POST /api/games/<code>/leave` | Leave with `{ name }`. Frees the seat before the match starts (`freeSeat` in `src/leave.js`); refused with 409 once it has started. |
+| `POST /api/me/games/remove` | Needs `x-session`. Removes a game from the account and marks it left: `{ code }`. |
 | `POST /api/games/<code>/move` | Make a move: `{ name, move }`. |
 | `POST /api/games/<code>/subscribe` | Store a push subscription: `{ name, subscription }`. |
 | `POST /api/games/<code>/away` | Clears the open mark for a device when the app goes to the background: `{ name, endpoint }`. Players only. |
@@ -236,6 +240,13 @@ Chosen when a game is invited, all off by default. Each can be turned on alone o
 
 - The match is 5 hands. Its winner is the player with the most hands won. A tie for the most hands won means nobody wins the match.
 - When a hand ends, both players see the scores and the table summary. Any player can then start the next hand (`next`). After the fifth hand, `next` starts a new match with a new random starter. Each finished hand's lines and scores are kept for the match (`past` in the game state, sent to both players). Tapping the status line at the top of the table ("Hand N of 5 · … · Hands won") shows them hand by hand. When the match is over, the end screen lists every hand of the match in place of the last hand's table.
+
+### Leaving a game
+
+- A player can leave a game from the home screen, after an "Are you sure" confirm that warns they will need a new invite to rejoin.
+- Before the match starts, leaving frees the seat. A new invite can then fill it with a new name.
+- **Open question (not built yet):** leaving mid-match is refused with an error ("Finish it before leaving"). What should happen to the others when someone leaves during a match (end the game, skip that seat, or wait for the match to finish) is still to be decided.
+- A signed-in player's leave is kept on the account: a sign-in sync from another device does not add the game back. A new invite clears that.
 
 ### What each player sees
 
