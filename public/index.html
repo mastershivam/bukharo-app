@@ -32,6 +32,18 @@
   </form>
 
   <section id="home">
+    <section id="account" class="card-note">
+      <div id="acct-out" hidden>
+        <p>Signed in as <strong id="acct-name"></strong>. Your games show on any browser where you sign in.</p>
+        <button id="signout">Sign out</button>
+      </div>
+      <div id="acct-in">
+        <p class="muted">Optional: sign in to keep your games across browsers.</p>
+        <div id="g_id_onload" data-client_id="402933189559-37kqb8iobejln9tsfnpehn7k59ot5dps.apps.googleusercontent.com" data-callback="onGoogleCredential" data-auto_prompt="false"></div>
+        <div class="g_id_signin" data-type="standard" data-theme="outline" data-size="large"></div>
+        <div class="row"><button id="passkey-in">Sign in with a passkey</button> <button id="passkey-new">Create a passkey</button></div>
+      </div>
+    </section>
     <h1>Bukharo</h1>
     <p id="notify-status" class="notify-status"></p>
     <label>Your name
@@ -181,6 +193,7 @@
 
   <p id="status" role="status"></p>
 </main>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 <script src="/app.js" defer></script>
 </body>
 </html>

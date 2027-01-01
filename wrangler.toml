@@ -2,6 +2,10 @@ name = "bukharo"
 main = "src/server.js"
 compatibility_date = "2026-12-01"
 
+[vars]
+# Public OAuth client ID for Google sign-in (not a secret). It must match the one in public/index.html.
+GOOGLE_CLIENT_ID = "402933189559-37kqb8iobejln9tsfnpehn7k59ot5dps.apps.googleusercontent.com"
+
 [assets]
 directory = "public"
 

@@ -31,8 +31,9 @@ This README covers three things: how the system fits together, how the code is o
 
 - **Worker (`src/server.js`).** The only entry point. Static files come from `public/` through the `[assets]` binding in `wrangler.toml`. Requests under `/api/` are handled in code. When `APP_PASSWORD` is set, every `/api/` request must send it in the `x-password` header; the check uses a constant-time compare.
 - **Game Durable Object (`Game` class).** One object per game code (`idFromName(code)`). It is the single writer for its game: it loads the state, applies one move through `rules.js`, saves the new state and a log entry in one write, and sends push notifications. All game state lives in its storage.
-- **Index Durable Object (`Index` class).** A single object named `all`. Each new game adds a `code:<code>` key so the dashboard can list games. Games created before the index existed are not listed.
-- **Home screen (`public/index.html`).** Three parts: a collapsed "How to play" accordion (`<details>`, static text summarising section 3 of this file; no script), "Start a game" (name, number of players, the optional rules, Invite, which shares the invite link; no code is needed to start) and "Join a game" (paste the invite link or code, then Join). Joining through a shared link opens the join page, where the player enters a name and taps Accept.
+- **Index Durable Object (`Index` class).** A single object named `all`. Each new game adds a `code:<code>` key so the dashboard can list games. Games created before the index existed are not listed. It also holds the sign-in data: `sess:<token>` (a signed-in session, kept 30 days), `acct:<account>` (the game codes an account plays, newest first, up to 200), `pk:<credential id>` (a passkey's public key and owner) and `chal:<challenge>` (a passkey challenge, valid 5 minutes and used once).
+- **Sign-in (optional).** Two ways in, both optional. **Google:** the client gets a Google ID token from Google's button, and the Worker checks its signature against Google's published keys, its issuer, its audience (`GOOGLE_CLIENT_ID`) and its expiry. **Passkeys:** WebAuthn with ES256 keys, discoverable credentials and no attestation check. Either way the Worker returns a random session token, which the app keeps in `localStorage` and sends as `x-session`. A signed-in player's games show on any browser they sign in on: the app adds the codes from `/api/me` and records each new game with `/api/me/games`. Without sign-in, games are known only in the browser that made them.
+- **Home screen (`public/index.html`).** Four parts: a sign-in panel (Google button, passkey buttons, and Sign out once signed in), a collapsed "How to play" accordion (`<details>`, static text summarising section 3 of this file; no script), "Start a game" (name, number of players, the optional rules, Invite, which shares the invite link; no code is needed to start) and "Join a game" (paste the invite link or code, then Join). Joining through a shared link opens the join page, where the player enters a name and taps Accept.
 - **Home Screen badge.** The app sets the app icon badge (Badging API, iOS 16.4 and later, installed app only) to the number of games waiting on this player. It is set whenever the home list or a game is polled. The service worker sets it to 1 on a turn push, and the next poll corrects it. Subscriptions made before this change have no keys, so their turn pushes do not set the badge until the app re-subscribes on its next load.
 - **Client (`public/`).** Plain JavaScript with no build step. It stores the player's name, games, alert setting, card order, staged groups and each game's chat read position in `localStorage`, and renders the table from the server's view of the game. It polls the game every 4 seconds while the page is visible. Server text is only set with `textContent`.
 - **Table chat.** On the table screen only, a Chat button opens a message list and a text box. Messages are up to 200 characters. A red bubble with the unread count flashes on the Chat button when another player has written since the chat was last opened. While the bubble shows, the table header (`#game-top`, class `pinned`) sticks to the top of the screen so it stays visible when scrolling. Chat never sends a push notification. The newest 50 messages come back with each poll; every message is also written to the game log.
@@ -64,6 +65,7 @@ This README covers three things: how the system fits together, how the code is o
 bukharo/
 ├── src/
 │   ├── rules.js     Game rules. Pure functions, no I/O, never mutates its input.
+│   ├── webauthn.js  Pure helpers for passkeys: base64url, a minimal CBOR reader, DER to raw ECDSA signatures.
 │   ├── log.js       Pure helpers: per-game metrics and dashboard totals from the log.
 │   ├── presence.js  Pure helpers: whether a push endpoint has polled recently (open-app check).
 │   ├── chat.js      Pure helpers for table chat: 1 to 200 characters, keeps the newest 50.
@@ -81,7 +83,8 @@ bukharo/
 │   ├── log.test.js    Metrics tests.
 │   ├── presence.test.js  Open-app presence tests.
 │   ├── chat.test.js   Chat validation and history limit tests.
-│   └── push.test.js   Push encryption round trip, checked against an independent decryption.
+│   ├── push.test.js   Push encryption round trip, checked against an independent decryption.
+│   └── webauthn.test.js  CBOR, DER signatures, and a simulated passkey sign-in checked end to end.
 ├── scripts/
 │   ├── vapid.js       Prints a new VAPID key pair to stdout. Writes nothing to disk.
 │   └── setup-push.js  Stores VAPID keys and VAPID_SUBJECT as Worker secrets. Running it again breaks existing alerts.
@@ -97,12 +100,21 @@ bukharo/
 - `src/presence.js` exports `ACTIVE_MS` (6 seconds), `markSeen`, `markAway` and `isOpen`. Presence is keyed by push endpoint, so it is per device.
 - `src/chat.js` exports `cleanChat`, `appendChat`, `CHAT_MAX_CHARS` (200) and `CHAT_KEEP` (50).
 - `src/push.js` exports `encryptPayload` and `unb64`. `pushTo` uses them only for turn pushes.
+- `src/webauthn.js` exports `b64url`, `unb64`, `cbor` and `derToRaw`. Used by passkey sign-in only.
 - `src/server.js` holds the `Game` and `Index` classes and the default `fetch` handler. Operations on a game are: `create`, `join`, `get`, `move`, `subscribe`, `log`, `metrics`, and `stats` (dashboard only, reached through the Worker after the password check).
 
 **Public API (all under `/api`)**
 
 | Method and path | Purpose |
 | --- | --- |
+| `POST /api/auth/google` | Sign in with a Google ID token: `{ credential }`. Returns `{ token, name }`. |
+| `POST /api/auth/passkey/register-options` | Start a passkey: returns `{ challenge, rpId, userId }`. Body `{}`. |
+| `POST /api/auth/passkey/register` | Finish a passkey: `{ name, challenge, userId, response }`. Returns `{ token, name }`. |
+| `POST /api/auth/passkey/login-options` | Start a passkey sign-in: returns `{ challenge, rpId }`. Body `{}`. |
+| `POST /api/auth/passkey/login` | Finish a passkey sign-in: `{ id, challenge, response }`. Returns `{ token, name }`. |
+| `POST /api/auth/logout` | End the session named in `x-session`. |
+| `GET /api/me` | Needs `x-session`. Returns `{ name, games }`, the account's game codes. |
+| `POST /api/me/games` | Needs `x-session`. Adds a game code to the account: `{ code }`. |
 | `POST /api/games` | Create a game. Body: `{ name, players, rules }`, players 2 to 6. `rules` is optional: `{ jokerA, jokerB, wrap, fivePairs }`, all off by default. Returns `{ code }`. |
 | `GET /api/games/<code>?name=&endpoint=` | Current view for that player, plus `chat` (the newest 50 messages). `endpoint` is the device's push endpoint, optional; if sent, it records that the device has the app open. |
 | `POST /api/games/<code>/join` | Join with `{ name }`. Rejoining with the same name returns the same seat. The last join starts the match. |
@@ -120,6 +132,7 @@ Limits: names are 1 to 20 characters after trimming, and names are matched case-
 
 **Secrets and configuration**
 
+- `GOOGLE_CLIENT_ID`: set in `wrangler.toml` under `[vars]`. It is the public OAuth client ID, not a secret, and it must match the `data-client_id` in `public/index.html`. Google's console must allow the origin `https://bukharo.shiv03.workers.dev`.
 - `APP_PASSWORD`: shared password for everything under `/api`, and required for the dashboard.
   To change it, run `npx wrangler secret put APP_PASSWORD` and enter the new value when asked. The value is stored only as a Worker secret, never in the repo. The new value applies from the next request, and everyone must use it in the password field.
 - `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_JWK`, `VAPID_SUBJECT`: turn alerts. Without them, pushes are skipped and the app still works.

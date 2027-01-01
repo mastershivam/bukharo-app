@@ -53,11 +53,12 @@ async function api(method, path, body) {
     headers: {
       ...(body && { 'Content-Type': 'application/json' }),
       'x-password': encodeURIComponent(localStorage.getItem('bukharo.password') || ''),
+      ...(localStorage.getItem('bukharo.session') && { 'x-session': localStorage.getItem('bukharo.session') }),
     },
     body: body ? JSON.stringify(body) : undefined,
   });
   const data = await res.json().catch(() => ({}));
-  if (res.status === 401) lock();
+  if (res.status === 401 && data.error === 'Wrong password') lock();
   if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
   return data;
 }
@@ -126,6 +127,106 @@ function addGame(code) {
     saveGames();
   }
   subscribeGames([code]);
+  if (localStorage.getItem('bukharo.session')) api('POST', '/api/me/games', { code }).catch(() => {});
+}
+
+// ---------- sign-in (optional) ----------
+
+function renderAccount() {
+  const signedIn = Boolean(localStorage.getItem('bukharo.session'));
+  $('acct-in').hidden = signedIn;
+  $('acct-out').hidden = !signedIn;
+  $('acct-name').textContent = localStorage.getItem('bukharo.accountName') || '';
+}
+
+// Google's button calls this with an ID token. The server checks it and returns a session token.
+window.onGoogleCredential = async (resp) => {
+  try {
+    await finishSignIn(await api('POST', '/api/auth/google', { credential: resp.credential }));
+  } catch (e) {
+    setStatus(e.message);
+  }
+};
+
+async function finishSignIn({ token, name }) {
+  localStorage.setItem('bukharo.session', token);
+  localStorage.setItem('bukharo.accountName', name);
+  await syncAccount();
+}
+
+// Passkeys: base64url helpers for WebAuthn's byte fields.
+const b64 = {
+  enc: (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''),
+  dec: (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(s.length / 4) * 4, '=')), (c) => c.charCodeAt(0)),
+};
+
+async function passkeyCreate() {
+  const name = $('name').value.trim();
+  if (!name) return setStatus('Type your name first, then create the passkey');
+  const opts = await api('POST', '/api/auth/passkey/register-options', {});
+  const cred = await navigator.credentials.create({
+    publicKey: {
+      challenge: b64.dec(opts.challenge),
+      rp: { id: opts.rpId, name: 'Bukharo' },
+      user: { id: b64.dec(opts.userId), name, displayName: name },
+      pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
+      authenticatorSelection: { residentKey: 'required', userVerification: 'preferred' },
+      attestation: 'none',
+    },
+  });
+  await finishSignIn(
+    await api('POST', '/api/auth/passkey/register', {
+      name,
+      challenge: opts.challenge,
+      userId: opts.userId,
+      response: { clientDataJSON: b64.enc(cred.response.clientDataJSON), attestationObject: b64.enc(cred.response.attestationObject) },
+    }),
+  );
+}
+
+async function passkeySignIn() {
+  const opts = await api('POST', '/api/auth/passkey/login-options', {});
+  const cred = await navigator.credentials.get({
+    publicKey: { challenge: b64.dec(opts.challenge), rpId: opts.rpId, userVerification: 'preferred' },
+  });
+  await finishSignIn(
+    await api('POST', '/api/auth/passkey/login', {
+      id: cred.id,
+      challenge: opts.challenge,
+      response: {
+        clientDataJSON: b64.enc(cred.response.clientDataJSON),
+        authenticatorData: b64.enc(cred.response.authenticatorData),
+        signature: b64.enc(cred.response.signature),
+      },
+    }),
+  );
+}
+
+// Adds the games on the account that this browser does not have yet.
+async function syncAccount() {
+  renderAccount();
+  if (!localStorage.getItem('bukharo.session')) return;
+  try {
+    const { games } = await api('GET', '/api/me');
+    const fresh = games.filter((c) => !S.games.includes(c));
+    if (fresh.length) {
+      S.games.push(...fresh);
+      saveGames();
+      subscribeGames(fresh);
+    }
+    renderHome();
+  } catch (e) {
+    if (/Not signed in/.test(e.message)) localStorage.removeItem('bukharo.session');
+    setStatus(e.message);
+  }
+  renderAccount();
+}
+
+async function signOut() {
+  await api('POST', '/api/auth/logout').catch(() => {});
+  localStorage.removeItem('bukharo.session');
+  localStorage.removeItem('bukharo.accountName');
+  renderAccount();
 }
 
 function seatOf(p) {
@@ -1278,6 +1379,10 @@ function init() {
     renderNotify();
   };
   $('gate').onsubmit = unlock;
+  $('signout').onclick = run(signOut);
+  $('passkey-in').onclick = run(passkeySignIn);
+  $('passkey-new').onclick = run(passkeyCreate);
+  syncAccount();
   $('install').open = isIos();
   $('w-share').onclick = run(() => shareInvite(S.code));
   $('back').onclick = () => (location.hash = '#/');
