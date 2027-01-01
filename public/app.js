@@ -428,11 +428,11 @@ function cardEl(c, attrs = {}) {
   const cls = ['card', isRed(c) && !jokerB ? 'red' : 'black', c.joker === 'A' ? 'joker' : '', art ? 'face' : '', attrs.class].filter(Boolean).join(' ');
   const label = jokerB ? 'Joker' : `${RANKS[c.r]} of ${SUIT_NAME[c.s]}${c.joker === 'A' ? ', joker' : ''}`;
   let face = [h('b', {}, RANKS[c.r]), h('i', {}, SUIT[c.s])];
-  if (jokerB) face = [h('b', {}, 'JK'), h('i', {}, '★')];
   if (art) {
     // The art (public/art, drawn by scripts/court-art.js) sits behind; rank and suit stay in the top-left corner.
+    // The joker's art spells JOKER itself, so it needs no corner.
     const src = `/art/${jokerB ? 'JK' : RANKS[c.r] + c.s}.svg`;
-    face = [h('img', { src, alt: '', draggable: 'false' }), h('span', { class: 'idx' }, ...face)];
+    face = [h('img', { src, alt: '', draggable: 'false' }), !jokerB && h('span', { class: 'idx' }, ...face)];
   }
   return h(attrs.onclick ? 'button' : 'span', { 'aria-label': label, ...attrs, class: cls }, ...face);
 }

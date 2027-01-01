@@ -78,19 +78,38 @@ ${neck}<path d="M44 30C38 36 40 50 36 56C43 58 47 52 46 44ZM64 30C70 36 68 50 74
 <path d="M13 106H35M24 106V122" stroke="${HAIR}" stroke-width="3.200" stroke-linecap="round"/><circle cx="24" cy="124" r="3" fill="${HAIR}"/>
 ${hand(25, 114, 0)}`;
 
-// The joker: a juggling jester in black and red, in front of a star.
-const joker = () => `<path d="M58 14L68 46L100 46L74 66L84 98L58 78L32 98L42 66L16 46L48 46Z" fill="${PALE}"/>
-<path d="M54 60C68 61 78 72 81 90L88 132H20L27 90C30 72 40 61 54 60Z" fill="${HAIR}"/>
-<path d="M54 60C68 61 78 72 81 90L88 132H54Z" fill="${RED}"/>
-${diamond(54, 88, 9, W)}${diamond(54, 106, 9, W)}${diamond(54, 124, 9, W)}${diamond(41, 97, 9, RED)}${diamond(41, 115, 9, RED)}${diamond(67, 97, 9, HAIR)}${diamond(67, 115, 9, HAIR)}
-${neck}${face}<circle cx="47.500" cy="46" r="2.600" fill="${RED}" opacity=".75"/><circle cx="61" cy="46" r="2.600" fill="${RED}" opacity=".75"/>
-<path d="M34 62L43 60L45 69L50 63L54 73L58 63L63 69L65 60L74 62L66 57H42Z" fill="${W}" stroke="${HAIR}" stroke-width=".8" stroke-linejoin="round"/>
-<path d="M43 33C43 24 38 18 30 20C24 22 22 28 22 34C28 20 30 6 46 10C54 12 56 20 54 27Z" fill="${HAIR}"/>
-<path d="M65 33C65 24 70 18 78 20C84 22 86 28 86 34C80 20 78 6 62 10C54 12 52 20 54 27Z" fill="${RED}"/>
-<path d="M43 33Q54 22 65 33Q54 29 43 33Z" fill="${HAIR}"/>
-<circle cx="22" cy="36" r="3.200" fill="${GREY}"/><circle cx="86" cy="36" r="3.200" fill="${GREY}"/>
-<circle cx="15" cy="88" r="6" fill="${RED}"/><circle cx="17" cy="68" r="5" fill="${HAIR}"/><circle cx="28" cy="55" r="4" fill="${RED}"/>
-${hand(20, 104, -30)}`;
+// The joker: a classic two-headed jester in red, blue, yellow and black, with JOKER spelled down the side.
+const BLUE = '#1565b0';
+const YELLOW = '#f4c430';
+const INK = '#111111';
+const line = `stroke="${INK}" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"`;
+const bell = (x, y, r = 3) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${YELLOW}" ${line}/>`;
+
+const jesterHalf = `<path d="M19 72L73 60V54L62 50H32L19 58Z" fill="${BLUE}" ${line}/>
+<path d="M19 64L29 58L37 65L46 59L55 64L64 55L73 58" stroke="${YELLOW}" stroke-width="3" fill="none"/>
+<path d="M31 48L61 48L70 55L60 55L63 66L52 59L46 70L40 60L29 69L32 57L22 56Z" fill="${RED}" ${line}/>
+<path d="M36 49L46 61L56 49Z" fill="${YELLOW}" ${line}/>
+<path d="M36 31C34 24 28 22 23 26C21 28 21 30 22 33C25 27 30 30 34 36Z" fill="${RED}" ${line}/>
+<path d="M56 31C58 24 64 22 69 26C71 28 71 30 70 33C67 27 62 30 58 36Z" fill="${BLUE}" ${line}/>
+<path d="M36 31C35 18 39 10 50 8C55 8 58 10 59 13C52 12 52 20 56 31Z" fill="${YELLOW}" ${line}/>
+${bell(22, 34)}${bell(70, 34)}${bell(59, 13)}
+<path d="M36 35C36 30 40 28 46 28S56 30 56 35C56 45 51 52 46 52S36 45 36 35Z" fill="${W}" ${line}/>
+<path d="M34 29Q46 24 58 29L57 35Q46 30 35 35Z" fill="${RED}" ${line}/>
+<path d="M39 37.500Q41.500 35.500 44 37.500M48 37.500Q50.500 35.500 53 37.500M46 38V43.500H44" ${line} fill="none"/>
+<path d="M40 45Q46 47 52 45Q50 50 46 50S42 50 40 45Z" fill="${RED}" ${line}/>
+<path d="M27 70L30 50" stroke="${INK}" stroke-width="3.600" stroke-linecap="round"/><path d="M27 70L30 50" stroke="${YELLOW}" stroke-width="1.600" stroke-linecap="round"/>
+<path d="M27 46C23 44 22 41 23 38C26 40 29 41 31 44ZM33 46C36 44 38 41 36 38C35 41 32 42 30 44Z" fill="${BLUE}" ${line}/>
+<circle cx="30" cy="49" r="4.500" fill="${W}" ${line}/><path d="M28 48h1M31 48h1M28 51Q30 53 32 51" ${line} fill="none"/>
+<circle cx="28" cy="62" r="4.200" fill="${W}" ${line}/>`;
+
+const word = [...'JOKER']
+  .map((ch, i) => `<text x="9" y="${22 + i * 18}" font-family="Georgia, 'Times New Roman', serif" font-size="18" font-weight="700" text-anchor="middle" fill="${INK}">${ch}</text>`)
+  .join('');
+
+// Bottom half and second word are the top turned upside down, as on a printed card.
+const turned = (body) => `${body}<g transform="rotate(180 46 66)">${body}</g>`;
+const joker = () => `<rect width="92" height="132" fill="${W}"/>${turned(jesterHalf)}
+<path d="M19 72L73 60" ${line}/><rect x="19" y="6" width="54" height="120" fill="none" stroke="${INK}" stroke-width="1.200"/>${turned(word)}`;
 
 const svg = (color, deep, body) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 92 132">
 <defs><linearGradient id="c" x1="0" y1="0" x2=".6" y2="1"><stop offset="0" stop-color="${color}"/><stop offset="1" stop-color="${deep}"/></linearGradient></defs>
@@ -106,4 +125,4 @@ for (const [s, d] of Object.entries(SUITS)) {
   for (const [rank, figure] of [['J', jack], ['Q', queen], ['K', king]])
     writeFileSync(new URL(`${rank}${s}.svg`, out), svg(color, deep, backdrop(d, tint) + figure()));
 }
-writeFileSync(new URL('JK.svg', out), svg(RED, '#7a0a1e', `<g transform="translate(14 22) scale(.86)">${joker()}</g>`));
+writeFileSync(new URL('JK.svg', out), svg(RED, '#7a0a1e', joker()));
