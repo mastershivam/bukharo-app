@@ -36,6 +36,9 @@
   .charts { display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:12px; margin-bottom:20px; }
   .charts section { margin-bottom:0; }
   .charts svg { display:block; width:100%; height:auto; }
+  .chart.click { cursor:pointer; }
+  .chart.click:hover { border-color:var(--accent); }
+  #drill .chart svg { max-height:60vh; }
   .num { text-align:right; }
   .empty { color:var(--muted); padding:12px 0; }
   .muted { color:var(--muted); margin-bottom:8px; }
@@ -237,9 +240,18 @@ function renderTiles() {
 
 // Bar chart as inline SVG. buckets: [{ label, value, title }]. Scales to its box, so it reads on a phone.
 const SVG_NS = 'http://www.w3.org/2000/svg';
-function barChart(title, buckets, labelEvery = 1) {
-  const sec = el('section');
+function barChart(title, buckets, labelEvery = 1, expandable = true) {
+  const sec = el('section', null, 'chart');
   sec.append(el('h2', title));
+  if (expandable) {
+    sec.classList.add('click');
+    sec.tabIndex = 0;
+    sec.setAttribute('role', 'button');
+    sec.title = 'Click to enlarge';
+    const open = () => openChart(title, buckets, labelEvery);
+    sec.addEventListener('click', open);
+    sec.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } });
+  }
   const W = 420, H = 140, top = 12, base = H;
   const max = Math.max(1, ...buckets.map((b) => b.value));
   const bw = W / Math.max(1, buckets.length);
@@ -260,6 +272,14 @@ function barChart(title, buckets, labelEvery = 1) {
     tip.textContent = `${b.title ?? b.label}: ${b.value}`;
     rect.append(tip);
     svg.append(rect);
+    const v = document.createElementNS(SVG_NS, 'text');
+    v.setAttribute('x', i * bw + bw / 2);
+    v.setAttribute('y', Math.max(base - h - 4, 10));
+    v.setAttribute('text-anchor', 'middle');
+    v.setAttribute('font-size', 12);
+    v.style.fill = 'var(--ink)';
+    v.textContent = b.value;
+    svg.append(v);
     if (i % labelEvery === 0) {
       const t = document.createElementNS(SVG_NS, 'text');
       t.setAttribute('x', i * bw + bw / 2);
@@ -292,6 +312,15 @@ function perDay(times) {
     if (count.has(k)) count.set(k, count.get(k) + 1);
   }
   return days.map((d) => ({ label: d.label, value: count.get(d.key) }));
+}
+
+// Click a chart to see it larger in the drill panel, with the same bars and values.
+function openChart(title, buckets, labelEvery) {
+  const box = $('drill');
+  box.replaceChildren();
+  box.hidden = false;
+  box.append(barChart(title, buckets, labelEvery, false));
+  box.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 function renderCharts() {
