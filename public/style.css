@@ -288,6 +288,8 @@ tr.total th { font-size: 1.05rem; }
 .card-note p { margin: 0; }
 .notify-status { margin: 4px 0 14px; opacity: 0.75; font-size: 0.9em; }
 .card-note summary { cursor: pointer; font-weight: 600; min-height: 28px; }
+.accordion > summary { font-size: 1.2rem; }
+.accordion[open] > summary { margin-bottom: 10px; }
 .card-note ol { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 6px; }
 
 .drop-hot { outline: 3px dashed #f5c542; outline-offset: 4px; }

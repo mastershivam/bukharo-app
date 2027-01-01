@@ -51,7 +51,8 @@
       </ul>
     </details>
 
-    <h2>Start a game</h2>
+    <details id="start-game" class="card-note accordion">
+      <summary>Start a game</summary>
     <p class="muted">Type your name, pick the number of players, then tap Invite. Send the link to the others. No code needed.</p>
     <div class="start">
       <select id="players" aria-label="Number of players">
@@ -70,13 +71,16 @@
       </fieldset>
       <button id="invite" class="primary">Invite</button>
     </div>
+    </details>
 
-    <h2>Join a game</h2>
+    <details id="join-game" class="card-note accordion">
+      <summary>Join a game</summary>
     <p class="muted">Someone sent you a link? Paste it here and tap Join.</p>
     <div class="row">
       <input id="joincode" placeholder="Paste the invite link" aria-label="Invite link" autocapitalize="off" autocorrect="off" spellcheck="false">
       <button id="joinbtn">Join</button>
     </div>
+    </details>
 
     <h2 id="h-myturn" hidden>My turn</h2>
     <ul id="myturn" class="games"></ul>
