@@ -309,4 +309,4 @@ tr.total th { font-size: 1.05rem; }
 
 /* Google's sign-in button: reserve its height so it doesn't sit on top of the text above it */
 /* Google's sign-in button: full width of the card, and its height is reserved so it doesn't sit on the text above */
-.g-signin { width: 100%; min-height: 44px; margin: 8px 0; }
+.g-signin { width: 100%; min-height: 44px; margin: 8px 0; color-scheme: light; } /* light scheme: no opaque white square behind the Google iframe on the dark page */

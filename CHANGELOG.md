@@ -5,6 +5,7 @@ Add a line under "Not deployed yet" with every change. After a deploy, move thos
 ## Not deployed yet
 
 - "Start a game" and "Join a game" are accordions on the home screen, closed by default.
+- Google button: `#g-signin` has `color-scheme: light`, which removes the white square behind the Google iframe on the dark page (checked on the live page).
 - UX review fixes: the optional-rule checkboxes are normal-size boxes with their text on the same row; "Start a game" stacks (players, rules, full-width Invite); the Google sign-in script loads after its callback exists (fixes "callback is not a function"), and its button is drawn by script at the card's width, in a pill shape, with reserved height so it no longer sits on top of the text; the turn alerts and sign-in cards moved below the game lists; "Their turn" is "Waiting on others", each row says "Waiting for <name>" and the code is labelled "Game code".
 - The rule against throwing back a card you just picked up from a one-card pile is removed. Putting it straight back is a free pass.
 - "Meld" is now "Lay down" (button, "On the table" area, how-to-play). The server still accepts the old `meld` move for devices on an older copy of the app.
