@@ -48,7 +48,7 @@ Mozilla, Windows) ◀────────────────│   "chal
 - **Table chat.** On the table screen only, a Chat button opens a message list and a text box. Messages are up to 200 characters. A red bubble with the unread count flashes on the Chat button when another player has written since the chat was last opened. While the bubble shows, the table header (`#game-top`, class `pinned`) sticks to the top of the screen so it stays visible when scrolling. Chat never sends a push notification. The newest 50 messages come back with each poll; every message is also written to the game log.
 - **Service worker (`public/sw.js`).** Shows a generic "Your game has an update" notification for each push. Tapping the notification focuses or opens the app. Opening a game (`openGame` in `public/app.js`) closes all of the app's notifications in the notification center. A push that means it is now this player's turn carries only `{"turn":true}`, encrypted for the device (RFC 8291, `src/push.js`), and the service worker then sets the Home Screen badge to 1. No game data leaves the server through push.
 - **Push.** Web Push with VAPID keys, stored as Worker secrets. A push is skipped when the subscribed device has polled the game in the last 6 seconds, because the open app shows the change itself. The app tells the server as soon as it goes to the background, so its device stops counting as open at once. Each skip is logged as a `skip` entry with reason `open`. Presence is kept per push endpoint in memory, so another device under the same name does not suppress the push. Only push services on a fixed host list are accepted as subscription endpoints.
-- **Dashboard (`public/dashboard.html`).** Reads `/api/dashboard`, which needs `APP_PASSWORD` to be set. It shows totals and a table of every indexed game, with a per-game view. It uses the game's dark felt palette (CSS variables in the page's `<style>`, no toggle).
+- **Dashboard (`public/dashboard.html`).** Reads `/api/dashboard`, which needs `APP_PASSWORD` to be set. It shows totals, three charts (games started and moves per day for the last 14 days, and games by status), and a table of every indexed game, with a per-game view. The charts are inline SVG drawn from the data already loaded, with no library. It uses the game's dark felt palette (CSS variables in the page's `<style>`, no toggle).
 
 **Request flow for a move**
 
@@ -95,6 +95,10 @@ bukharo/
 │   ├── presence.test.js  Open-app presence tests.
 │   ├── chat.test.js   Chat validation and history limit tests.
 │   ├── push.test.js   Push encryption round trip, checked against an independent decryption.
+│   ├── leave.test.js  Leaving: seat freed before the match, account tombstones.
+│   ├── stats.test.js  Account page numbers per seat and across games.
+│   ├── modifiers.test.js  Optional rules: jokers, around the house, five pairs.
+│   ├── art.test.js    Every card and the joker has its artwork file.
 │   └── webauthn.test.js  CBOR, DER signatures, and a simulated passkey sign-in checked end to end.
 ├── scripts/
 │   ├── vapid.js       Prints a new VAPID key pair to stdout. Writes nothing to disk.
@@ -155,7 +159,7 @@ Limits: names are 1 to 20 characters after trimming, and names are matched case-
 
 **Tests and deploy**
 
-- `npm test` runs `test/rules.test.js` (rules, dealing, scoring, illegal moves, 3 to 6 players), `test/log.test.js`, `test/chat.test.js`, `test/presence.test.js` and `test/push.test.js`, `test/modifiers.test.js` (optional rules: jokers, around the house, five pairs), and `test/art.test.js` (every card and the joker has its artwork file).
+- `npm test` runs `test/rules.test.js` (rules, dealing, scoring, illegal moves, 3 to 6 players), `test/log.test.js`, `test/chat.test.js`, `test/presence.test.js`, `test/push.test.js`, `test/leave.test.js`, `test/stats.test.js`, `test/webauthn.test.js`, `test/modifiers.test.js` (optional rules: jokers, around the house, five pairs), and `test/art.test.js` (every card and the joker has its artwork file).
 - Deploy with `npx wrangler deploy`. Local development uses `npx wrangler dev`.
 
 ## 3. Game rules
