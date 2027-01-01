@@ -9,22 +9,28 @@ This README covers three things: how the system fits together, how the code is o
 ## 1. System architecture
 
 ```
- Browser / Home Screen app                      Cloudflare
- ┌──────────────────────────┐        ┌──────────────────────────────────────┐
- │ public/index.html        │  HTTPS │ Worker (src/server.js)               │
- │ public/app.js            │ /api/* │  - checks APP_PASSWORD (if set)      │
- │  polls every 4 s         │───────▶│  - routes /api/games/... to a Game   │
- │ public/style.css         │        │  - /api/dashboard, /api/push/key     │
- │ public/sw.js (push+badge)│        │                                      │
- │ public/dashboard.html    │        │  Durable Object "Game" (one per code)│
- └──────────────────────────┘        │   storage: "game" (state + names +   │
-            ▲                        │   push subscriptions), "log:########" │
-            │ push (no payload)      │   entries, "logSeq"                  │
-            │                        │   runs rules.js; sends Web Push      │
- Push services (Apple, Google,       │                                      │
- Mozilla, Windows) ◀─────────────────│  Durable Object "Index" (one total)  │
-                                     │   "code:<code>" keys, for dashboard  │
-                                     └──────────────────────────────────────┘
+Browser / Home Screen app                      Cloudflare
+┌──────────────────────────┐        ┌──────────────────────────────────────┐
+│ public/index.html        │  HTTPS │ Worker (src/server.js)               │
+│ public/app.js            │ /api/* │  - checks APP_PASSWORD (if set)      │
+│  polls every 4 s         │───────▶│  - /api/games/... to a Game object   │
+│ sign-in panel:           │        │  - /api/auth/google, /api/auth/      │
+│  Google button (GIS)     │        │    passkey/*, /api/me, /api/me/games │
+│  passkey buttons         │        │  - /api/dashboard, /api/push/key     │
+│  sends x-session header  │        │                                      │
+│ public/style.css         │        │  Durable Object "Game" (one per code)│
+│ public/sw.js (push+badge)│        │   storage: "game" (state, names,      │
+│ public/dashboard.html    │        │   push subs, rules), "chat",          │
+└──────────────────────────┘        │   "log:########", "logSeq"            │
+     ▲              ▲               │   runs rules.js; sends Web Push      │
+     │ ID token     │ passkey       │                                      │
+  Google            (WebAuthn)     │  Durable Object "Index" (one total)   │
+  (certs checked    ▲              │   "code:<code>" (dashboard list)      │
+   in the Worker)   │              │   "sess:<token>" (30 days)            │
+                                   │   "acct:<sub>" (account's games)      │
+Push services (Apple, Google,      │   "pk:<credential>" (passkey key)     │
+Mozilla, Windows) ◀────────────────│   "chal:<challenge>" (5 min, once)    │
+   (web push, no game data)        └──────────────────────────────────────┘
 ```
 
 **Components**
