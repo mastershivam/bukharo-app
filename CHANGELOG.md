@@ -4,6 +4,8 @@ Add a line under "Not deployed yet" with every change. After a deploy, move thos
 
 ## Not deployed yet
 
+- A name typed on the home screen while signed in is saved to the account (`POST /api/me/name`), and a device with no name takes the account's saved name on sign-in. Typed names save as you type.
+- Seat name: one name for all games. Sign-in sends a name already typed on the device to the account, so the account's name is the one that matches seats.
 - Sign-in review: one passkey button, "Sign in or create a passkey" (tries sign-in first; creates only when none is found, which needs the typed name); a cancelled passkey prompt shows "Cancelled"; "Google sign-in unavailable right now." appears if Google's script fails or does not draw within 8 seconds; the account page asks for a name when none is typed and says "Your games stay on this device." under Sign out; a "Not signed in" sync clears the account name as well as the session.
 - Leave button on a game row clears the row even when the server says the player has no seat there ("Not a player") or the game is gone, so leftover rows can be removed.
 - Streamlined home screen for new and returning players: the "My turn" and "Waiting on others" lists come first, then "Start a game" (open by itself when you have no games), "Join a game", "How to play", and the optional sign-in panel last. The turn-alerts card now appears only once you have a game.
