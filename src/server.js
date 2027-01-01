@@ -4,6 +4,7 @@ import { summarize, logKey, overview } from './log.js';
 import { isOpen, markAway, markSeen } from './presence.js';
 import { cleanChat, appendChat, chatFresh, CHAT_TTL_MS } from './chat.js';
 import { encryptPayload } from './push.js';
+import { freeSeat, mergeAccountGames, leaveAccountGame } from './leave.js';
 import { cbor, derToRaw, unb64, b64url } from './webauthn.js';
 
 const ALPHABET = 'abcdefghijklmnopqrstuvwxyz0123456789';
@@ -11,6 +12,7 @@ const PUSH_HOSTS = ['push.apple.com', 'fcm.googleapis.com', 'push.services.mozil
 const ROUTES = new Map([
   ['get', 'GET'],
   ['join', 'POST'],
+  ['leave', 'POST'],
   ['move', 'POST'],
   ['subscribe', 'POST'],
   ['away', 'POST'],
@@ -257,7 +259,13 @@ async function account(request, env, url) {
     if (!Array.isArray(codes) || codes.length > 200 || !codes.every((c) => /^[a-z0-9]{8}$/.test(c))) {
       throw new HttpError(400, 'Bad game code');
     }
-    await call('acct/add-games', { sub: session.sub, codes });
+    await call('acct/add-games', { sub: session.sub, codes, joined: body.joined === true });
+    return json({ ok: true });
+  }
+  if (url.pathname === '/api/me/games/remove' && request.method === 'POST') {
+    const body = await readBody(request);
+    if (!/^[a-z0-9]{8}$/.test(body.code)) throw new HttpError(400, 'Bad game code');
+    await call('acct/remove-game', { sub: session.sub, code: body.code });
     return json({ ok: true });
   }
   throw new HttpError(404, 'Not found');
@@ -275,6 +283,7 @@ export class Game extends DurableObject {
       const handlers = {
         create: this.create,
         join: this.join,
+        leave: this.leave,
         get: this.get,
         move: this.move,
         subscribe: this.subscribe,
@@ -325,6 +334,17 @@ export class Game extends DurableObject {
     );
     await this.notifyOthers(game, free);
     return payload(game, free);
+  }
+
+  // Leaving frees the seat so a new invite can fill it. Refused once the match has started.
+  async leave({ name }) {
+    const game = await this.need();
+    const seat = seatOf(game.names, name);
+    if (seat < 0) throw new HttpError(403, 'Not a player in this game');
+    const err = freeSeat(game, seat);
+    if (err) throw new HttpError(409, err);
+    await this.record({ type: 'leave', seat, name: cleanName(name), ok: true }, game);
+    return { ok: true };
   }
 
   async get({ name, endpoint }) {
@@ -523,10 +543,19 @@ export class Index extends DurableObject {
         return json({ ok: true });
       }
       if (op === 'acct/add-games') {
-        const { sub, codes } = await request.json();
+        const { sub, codes, joined } = await request.json();
         const key = `acct:${sub}`;
-        const list = (await this.ctx.storage.get(key)) ?? [];
-        await this.ctx.storage.put(key, [...new Set([...codes, ...list])].slice(0, 200));
+        const left = (await this.ctx.storage.get(`left:${sub}`)) ?? [];
+        const r = mergeAccountGames((await this.ctx.storage.get(key)) ?? [], left, codes, joined);
+        await this.ctx.storage.put({ [key]: r.list, [`left:${sub}`]: r.left });
+        return json({ ok: true });
+      }
+      if (op === 'acct/remove-game') {
+        const { sub, code } = await request.json();
+        const key = `acct:${sub}`;
+        const left = (await this.ctx.storage.get(`left:${sub}`)) ?? [];
+        const r = leaveAccountGame((await this.ctx.storage.get(key)) ?? [], left, code);
+        await this.ctx.storage.put({ [key]: r.list, [`left:${sub}`]: r.left });
         return json({ ok: true });
       }
       if (op === 'chal/put') {
@@ -600,7 +629,7 @@ export default {
         throw new HttpError(401, 'Wrong password');
       }
       if (url.pathname === '/api/dashboard' && request.method === 'GET') return await dashboard(env);
-      if (url.pathname.startsWith('/api/auth/') || url.pathname === '/api/me' || url.pathname === '/api/me/games') {
+      if (url.pathname.startsWith('/api/auth/') || url.pathname === '/api/me' || url.pathname.startsWith('/api/me/games')) {
         return await account(request, env, url);
       }
       if (url.pathname === '/api/push/key' && request.method === 'GET') {

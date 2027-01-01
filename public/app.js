@@ -127,14 +127,15 @@ function addGame(code) {
     saveGames();
   }
   subscribeGames([code]);
-  return linkGames([code]).catch((e) => setStatus(`Saved on this device, but not to your account: ${e.message}`));
+  return linkGames([code], true).catch((e) => setStatus(`Saved on this device, but not to your account: ${e.message}`));
 }
 
 // Records game codes on the signed-in account. Does nothing when signed out. Throws if the server refuses.
-async function linkGames(codes) {
+// joined: true only for a game this device just created or joined by invite; a sign-in sync leaves games the account left alone.
+async function linkGames(codes, joined = false) {
   const valid = codes.filter((c) => /^[a-z0-9]{8}$/.test(c));
   if (!localStorage.getItem('bukharo.session') || !valid.length) return;
-  await api('POST', '/api/me/games', { codes: valid });
+  await api('POST', '/api/me/games', { codes: valid, joined });
 }
 
 // ---------- sign-in (optional) ----------
@@ -570,7 +571,20 @@ function gameRow({ code, p, err }) {
       h('span', { class: 'st' }, status),
       h('small', {}, `Game code ${code}`),
     ),
+    h('button', { class: 'leave', onclick: run(() => leaveFromHome(code)) }, 'Leave game'),
   );
+}
+
+// Leaves a game from the home screen. The server frees the seat; a signed-in account also drops the game, and it stays dropped.
+async function leaveFromHome(code) {
+  if (!confirm('Are you sure you want to leave this game? You will need to be reinvited to rejoin it.')) return;
+  await api('POST', `/api/games/${code}/leave`, { name: S.name });
+  if (localStorage.getItem('bukharo.session')) await api('POST', '/api/me/games/remove', { code });
+  S.games = S.games.filter((c) => c !== code);
+  saveGames();
+  S.homeJson = '';
+  setStatus(`You left game ${code}`);
+  renderHome();
 }
 
 // Badge: the number of games where it is this player's turn. Each game's last known state is kept.
