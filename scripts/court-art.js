@@ -1,4 +1,4 @@
-// Draws the A, J, Q, K and JK card artwork into public/art/. Original figures and ornament, made for this app.
+// Draws all the card artwork into public/art/. Original figures and ornament, made for this app.
 // Run after editing: node scripts/court-art.js
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { aceArt } from './ace-art.js';
@@ -110,11 +110,39 @@ ${body}
 </svg>
 `;
 
+// 2 to 10: the classic printed pip layouts. [column, row]: columns -1, 0, 1; rows 0 (top) to 1 (bottom).
+const SIDES = (...rows) => rows.flatMap((y) => [[-1, y], [1, y]]);
+const LAYOUTS = {
+  2: [[0, 0], [0, 1]],
+  3: [[0, 0], [0, 0.5], [0, 1]],
+  4: SIDES(0, 1),
+  5: [...SIDES(0, 1), [0, 0.5]],
+  6: SIDES(0, 0.5, 1),
+  7: [...SIDES(0, 0.5, 1), [0, 0.25]],
+  8: [...SIDES(0, 0.5, 1), [0, 0.25], [0, 0.75]],
+  9: [...SIDES(0, 1 / 3, 2 / 3, 1), [0, 0.5]],
+  10: [...SIDES(0, 1 / 3, 2 / 3, 1), [0, 1 / 6], [0, 5 / 6]],
+};
+
+// Pips in the lower half are upside down, as on a printed card.
+const pips = (rank, d, fill) => {
+  const [w, h] = rank <= 3 ? [19, 22] : rank <= 6 ? [15, 18] : [13, 15.5];
+  const body = LAYOUTS[rank]
+    .map(([col, row]) => {
+      const turn = row > 0.5 ? ' rotate(180)' : '';
+      return `<path d="${d}" fill="${fill}" transform="translate(${(rank === 10 ? 49 : 46) + col * 11.5} ${+(24 + row * 84).toFixed(2)})${turn} scale(${w / 2} ${h / 2})"/>`;
+    })
+    .join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 92 132">${body}</svg>\n`;
+};
+
 const out = new URL('../public/art/', import.meta.url);
 mkdirSync(out, { recursive: true });
 for (const [s, d] of Object.entries(SUITS)) {
   const red = s === 'H' || s === 'D';
   const [color, deep, tint] = red ? ['#dc1836', '#7a0a1e', '#f6d9dc'] : ['#4a4852', '#141317', '#dedcda'];
+  for (const rank of Object.keys(LAYOUTS))
+    writeFileSync(new URL(`${rank}${s}.svg`, out), pips(+rank, d, red ? RED : '#17161a'));
   writeFileSync(new URL(`A${s}.svg`, out), svg(color, deep, aceArt(s, SUITS[s])));
   for (const [rank, figure] of [['J', jack], ['Q', queen], ['K', king]])
     writeFileSync(new URL(`${rank}${s}.svg`, out), svg(color, deep, backdrop(d, tint) + figure()));

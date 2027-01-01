@@ -4,6 +4,7 @@ Add a line under "Not deployed yet" with every change. After a deploy, move thos
 
 ## Not deployed yet
 
+- Number cards (2 to 10) have classic printed pip layouts on an off-white face, with the rank and suit in two corners.
 - Card art: each ace has an engraved ornamental suit with corner scrollwork; jacks, queens, kings and the rule-B joker have original illustrated artwork (SVG files in `public/art/`, no third-party characters) with the rank and suit in the top-left corner; the joker is a jester marked JOKER. The rule-A jokers (2 of spades, 7 of diamonds) are unchanged.
 - Live-site review fixes: secondary text and the unread badge are darker for contrast (hint text about 5.6:1, badge about 6.6:1); the draw stack dims when it is not your turn; the drop target and joker edge use the one gold, and the fresh-card ring is white so gold marks only selection, the active player, the turn and primary buttons. The home screen already opens Start a game for a first-time visitor, so no change there.
 - Design review: the table's refusal messages sit above the action buttons, a hint line says why Group, Declare, Lay down or Discard is off, five pairs has its own Declare label, Declare asks one confirm with a preview, staged groups sit above the hand, the fresh-card ring clears on your next action, the set/run error names the rule, and the stylesheet takes the elevated surfaces (one panel colour, hairlines, tabular figures, drawn accordion chevrons, focus rings, reduced-motion) while keeping the home header, leave button, account page and Google button.

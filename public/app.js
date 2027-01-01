@@ -424,16 +424,15 @@ const identicalPair = (cards) => cards.length === 2 && cards[0].r === cards[1].r
 function cardEl(c, attrs = {}) {
   // A rule-B joker has no face: it is shown as JOKER. A rule-A joker keeps its own face and value, marked as a joker.
   const jokerB = c.joker === 'B';
-  const art = jokerB ? 'JK' : c.r === 1 || c.r >= 11 ? c.r : null;
-  const cls = ['card', isRed(c) && !jokerB ? 'red' : 'black', c.joker === 'A' ? 'joker' : '', art ? 'face' : '', art === 1 ? 'ace' : '', attrs.class].filter(Boolean).join(' ');
+  const pips = !jokerB && c.r >= 2 && c.r <= 10;
+  const kind = pips ? 'pips' : c.r === 1 && !jokerB ? 'ace' : '';
+  const cls = ['card', isRed(c) && !jokerB ? 'red' : 'black', c.joker === 'A' ? 'joker' : '', 'face', kind, attrs.class].filter(Boolean).join(' ');
   const label = jokerB ? 'Joker' : `${RANKS[c.r]} of ${SUIT_NAME[c.s]}${c.joker === 'A' ? ', joker' : ''}`;
-  let face = [h('b', {}, RANKS[c.r]), h('i', {}, SUIT[c.s])];
-  if (art) {
-    // The art (public/art, drawn by scripts/court-art.js) sits behind; rank and suit stay in the top-left corner.
-    // The joker's art spells JOKER itself, so it needs no corner.
-    const src = `/art/${jokerB ? 'JK' : RANKS[c.r] + c.s}.svg`;
-    face = [h('img', { src, alt: '', draggable: 'false' }), !jokerB && h('span', { class: 'idx' }, ...face)];
-  }
+  // The art (public/art, drawn by scripts/court-art.js) sits behind; rank and suit go in the top-left corner, and
+  // again upside down in the bottom right of the number cards. The joker's art spells JOKER itself.
+  const idx = (extra) => h('span', { class: `idx ${extra}` }, h('b', {}, RANKS[c.r]), h('i', {}, SUIT[c.s]));
+  const src = `/art/${jokerB ? 'JK' : RANKS[c.r] + c.s}.svg`;
+  const face = [h('img', { src, alt: '', draggable: 'false' }), !jokerB && idx(''), pips && idx('low')];
   return h(attrs.onclick ? 'button' : 'span', { 'aria-label': label, ...attrs, class: cls }, ...face);
 }
 
