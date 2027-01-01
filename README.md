@@ -159,7 +159,7 @@ Limits: names are 1 to 20 characters after trimming, and names are matched case-
 **Tests and deploy**
 
 - `npm test` runs `test/rules.test.js` (rules, dealing, scoring, illegal moves, 3 to 6 players), `test/log.test.js`, `test/chat.test.js`, `test/presence.test.js`, `test/push.test.js`, `test/leave.test.js`, `test/stats.test.js`, `test/webauthn.test.js`, `test/modifiers.test.js` (optional rules: jokers, around the house, five pairs), and `test/art.test.js` (every card and the joker has its artwork file).
-- Deploy with `npx wrangler deploy`. Local development uses `npx wrangler dev`.
+- Deploys are automatic: Cloudflare Builds, connected to this GitHub repo in the Cloudflare dashboard (not configured in the repo), deploys each push to `main`. To deploy by hand, run `npx wrangler deploy`. Local development uses `npx wrangler dev`.
 
 ## 3. Game rules
 
