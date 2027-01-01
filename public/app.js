@@ -1434,11 +1434,28 @@ function init() {
 
 init();
 
-// Google's sign-in script loads only after onGoogleCredential exists, so its data-callback resolves.
-// (It used to load async in the page head, which could run first and log "callback is not a function".)
+// Google sign-in: the button is drawn by script so it can match the card's width.
+// The script loads here, after onGoogleCredential exists. Client ID must match wrangler.toml's GOOGLE_CLIENT_ID.
+const GOOGLE_CLIENT_ID = '402933189559-37kqb8iobejln9tsfnpehn7k59ot5dps.apps.googleusercontent.com';
+function drawGoogleButton() {
+  const box = $('g-signin');
+  if (!box || !window.google?.accounts?.id) return;
+  const width = Math.min(400, Math.max(200, Math.round(box.getBoundingClientRect().width)));
+  box.replaceChildren();
+  google.accounts.id.renderButton(box, { type: 'standard', theme: 'outline', size: 'large', shape: 'pill', text: 'signin_with', width });
+}
 {
   const gsi = document.createElement('script');
   gsi.src = 'https://accounts.google.com/gsi/client';
   gsi.async = true;
+  gsi.onload = () => {
+    google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: window.onGoogleCredential, auto_select: false });
+    drawGoogleButton();
+    let t;
+    window.addEventListener('resize', () => {
+      clearTimeout(t);
+      t = setTimeout(drawGoogleButton, 200);
+    });
+  };
   document.head.append(gsi);
 }

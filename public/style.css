@@ -308,4 +308,5 @@ tr.total th { font-size: 1.05rem; }
 .start .primary { min-height: 52px; }
 
 /* Google's sign-in button: reserve its height so it doesn't sit on top of the text above it */
-.g_id_signin { min-height: 44px; margin: 8px 0; }
+/* Google's sign-in button: full width of the card, and its height is reserved so it doesn't sit on the text above */
+.g-signin { width: 100%; min-height: 44px; margin: 8px 0; }
