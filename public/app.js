@@ -425,7 +425,7 @@ function cardEl(c, attrs = {}) {
   // A rule-B joker has no face: it is shown as JOKER. A rule-A joker keeps its own face and value, marked as a joker.
   const jokerB = c.joker === 'B';
   const pips = !jokerB && c.r >= 2 && c.r <= 10;
-  const kind = pips ? 'pips' : c.r === 1 && !jokerB ? 'ace' : '';
+  const kind = pips ? (c.r === 10 ? 'pips ten' : 'pips') : c.r === 1 && !jokerB ? 'ace' : '';
   const cls = ['card', isRed(c) && !jokerB ? 'red' : 'black', c.joker === 'A' ? 'joker' : '', 'face', kind, attrs.class].filter(Boolean).join(' ');
   const label = jokerB ? 'Joker' : `${RANKS[c.r]} of ${SUIT_NAME[c.s]}${c.joker === 'A' ? ', joker' : ''}`;
   // The art (public/art, drawn by scripts/court-art.js) sits behind; rank and suit go in the top-left corner, and
