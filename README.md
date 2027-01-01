@@ -158,10 +158,6 @@ Limits: names are 1 to 20 characters after trimming, and names are matched case-
 - `npm test` runs `test/rules.test.js` (rules, dealing, scoring, illegal moves, 3 to 6 players), `test/log.test.js`, `test/chat.test.js`, `test/presence.test.js` and `test/push.test.js`, `test/modifiers.test.js` (optional rules: jokers, around the house, five pairs).
 - Deploy with `npx wrangler deploy`. Local development uses `npx wrangler dev`.
 
-**Design skill (dev only)**
-
-- `.claude/skills/ui-ux-pro-max/` is a third-party Claude Code skill (from nextlevelbuilder/ui-ux-pro-max-skill) for UI/UX design guidance. It is kept on disk only and listed in `.gitignore`, so it is not in the repo or the deployed site. To reinstall, copy it in from the upstream repo. Its Python search scripts read only the local CSV/JSON data in its `data/` folder and write only when `--persist` or `--preview` is given, to the `--output-dir` you pass. They make no network calls. The generated preview page loads Google Fonts in the browser.
-
 ## 3. Game rules
 
 These are the rules as `src/rules.js` enforces them. Where a rule is only enforced by the client, that is noted.
