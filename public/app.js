@@ -144,6 +144,7 @@ function renderAccount() {
   const signedIn = Boolean(localStorage.getItem('bukharo.session'));
   $('acct-in').hidden = signedIn;
   $('acct-out').hidden = !signedIn;
+  $('acct-open').hidden = !signedIn;
   $('acct-name').textContent = localStorage.getItem('bukharo.accountName') || '';
 }
 

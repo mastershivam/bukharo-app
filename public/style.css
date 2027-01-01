@@ -82,6 +82,9 @@ label { display: block; margin: 10px 0; }
 label input { margin-top: 4px; }
 
 .row { display: flex; gap: 8px; margin: 10px 0; }
+/* Home header: title on the left, the signed-in "Your account" button on the right (stays on one row at 375 px). */
+.home-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.home-head h1 { margin: 0.2em 0 0.6em; }
 .row input { flex: 1; }
 .muted { opacity: 0.7; font-size: 0.9rem; }
 #info { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 4px 0; font: inherit; color: inherit; cursor: pointer; text-decoration: underline dotted; }

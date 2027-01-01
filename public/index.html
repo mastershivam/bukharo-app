@@ -24,7 +24,10 @@
   </form>
 
   <section id="home">
-    <h1>Bukharo</h1>
+    <div class="home-head">
+      <h1>Bukharo</h1>
+      <button id="acct-open" class="small" hidden>Your account</button>
+    </div>
     <p id="notify-status" class="notify-status"></p>
     <label>Your name
       <input id="name" maxlength="20" autocomplete="nickname">
@@ -100,7 +103,6 @@
     <section id="account" class="card-note">
       <div id="acct-out" hidden>
         <p>Signed in as <strong id="acct-name"></strong>. Your games show on any browser where you sign in.</p>
-        <div class="row"><button id="acct-open">Your account</button></div>
       </div>
       <div id="acct-in">
         <p class="muted">Optional: sign in to keep your games across browsers.</p>
