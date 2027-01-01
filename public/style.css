@@ -311,3 +311,10 @@ tr.total th { font-size: 1.05rem; }
 /* Google's sign-in button: reserve its height so it doesn't sit on top of the text above it */
 /* Google's sign-in button: full width of the card, and its height is reserved so it doesn't sit on the text above */
 .g-signin { width: 100%; min-height: 44px; margin: 8px 0; color-scheme: light; } /* light scheme: no opaque white square behind the Google iframe on the dark page */
+
+/* Account page: a grid of figures and the list of usual opponents. */
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0; }
+.stats > div { background: rgba(0, 0, 0, 0.3); border-radius: 14px; padding: 10px 12px; }
+.stats dt { font-size: 0.85rem; opacity: 0.75; }
+.stats dd { margin: 2px 0 0; font-size: 1.6rem; font-weight: 700; }
+.opps { padding-left: 20px; margin: 6px 0; }

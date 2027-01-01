@@ -4,6 +4,7 @@ Add a line under "Not deployed yet" with every change. After a deploy, move thos
 
 ## Not deployed yet
 
+- Account page (`#/account`, opened from "Your account" on the home screen when signed in): games played and won, average points per hand, hands played, and the five opponents you play with most, from the game logs (`/api/me/stats`, `src/stats.js`). Sign out moved here from the home screen, and "Clear cache" clears the browser's cache storage and reloads; games and sign-in stay. Privacy policy updated to mention the stats.
 - Leave a game from the home screen: each game row has a "Leave game" button, and a confirm warns that you will need to be reinvited to rejoin. Before the match starts the seat is freed, so a new invite can fill it. A signed-in account drops the game, and a sign-in on another device does not bring it back; a new invite clears that. Leaving mid-match is refused for now (see README, open question).
 - "Start a game" and "Join a game" are accordions on the home screen, closed by default.
 - Google button: `#g-signin` has `color-scheme: light`, which removes the white square behind the Google iframe on the dark page (checked on the live page).

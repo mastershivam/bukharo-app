@@ -99,7 +99,7 @@
     <section id="account" class="card-note">
       <div id="acct-out" hidden>
         <p>Signed in as <strong id="acct-name"></strong>. Your games show on any browser where you sign in.</p>
-        <button id="signout">Sign out</button>
+        <div class="row"><button id="acct-open">Your account</button></div>
       </div>
       <div id="acct-in">
         <p class="muted">Optional: sign in to keep your games across browsers.</p>
@@ -132,6 +132,32 @@
       <li>Tap <strong>Turn on</strong> when it asks about notifications.</li>
     </ol>
   </details>
+
+  <section id="me" hidden>
+    <header class="top">
+      <button id="me-back" class="small">‹ Games</button>
+      <span class="muted">Your account</span>
+    </header>
+    <h1 id="me-name"></h1>
+    <p id="me-out" class="muted" hidden>You are not signed in. Sign in on the <a href="#/">home screen</a> to see your stats.</p>
+    <div id="me-body">
+      <dl class="stats">
+        <div><dt>Games played</dt><dd id="st-games">–</dd></div>
+        <div><dt>Games won</dt><dd id="st-wins">–</dd></div>
+        <div><dt>Average points per hand</dt><dd id="st-avg">–</dd></div>
+        <div><dt>Hands played</dt><dd id="st-hands">–</dd></div>
+      </dl>
+      <p id="st-note" class="muted"></p>
+      <h3>Often played against</h3>
+      <ol id="st-opps" class="opps"></ol>
+      <p id="st-none" class="muted" hidden>No finished games yet.</p>
+      <h3>This device</h3>
+      <div class="row">
+        <button id="clear-cache">Clear cache</button>
+        <button id="me-signout" class="primary">Sign out</button>
+      </div>
+    </div>
+  </section>
 
   <section id="game" hidden>
     <header id="game-top" class="top">

@@ -83,7 +83,7 @@ const standalone = () => navigator.standalone === true || matchMedia('(display-m
 const isIos = () => /iPhone|iPad|iPod/.test(navigator.userAgent);
 const show = (id) => {
   if (S.locked) id = 'gate';
-  for (const s of ['gate', 'home', 'join', 'game']) $(s).hidden = s !== id;
+  for (const s of ['gate', 'home', 'join', 'game', 'me']) $(s).hidden = s !== id;
   $('install').hidden = standalone() || (id !== 'home' && id !== 'join');
   renderNotify();
 };
@@ -237,6 +237,38 @@ async function signOut() {
   localStorage.removeItem('bukharo.session');
   localStorage.removeItem('bukharo.accountName');
   renderAccount();
+}
+
+// ---------- account page ----------
+
+const shown = (n) => (n == null ? '–' : String(n));
+
+// Stats for the signed-in account, as the name this device plays under.
+async function renderMe() {
+  const signedIn = Boolean(localStorage.getItem('bukharo.session'));
+  $('me-out').hidden = signedIn;
+  $('me-body').hidden = !signedIn;
+  $('me-name').textContent = localStorage.getItem('bukharo.accountName') || 'Your account';
+  if (!signedIn) return;
+  const { name, stats, games } = await api('GET', `/api/me/stats?name=${enc(S.name)}`);
+  $('st-games').textContent = shown(stats.games);
+  $('st-wins').textContent = shown(stats.wins);
+  $('st-avg').textContent = stats.avgPoints == null ? '–' : fmt(stats.avgPoints);
+  $('st-hands').textContent = shown(stats.hands);
+  $('st-note').textContent = `Games on your account: ${games}. A game is five hands. Figures are for the name ${name} on this device.`;
+  $('st-none').hidden = stats.games > 0;
+  $('st-opps').replaceChildren(
+    ...stats.opponents.map((o) => h('li', {}, `${o.name}: ${o.together} ${o.together === 1 ? 'game' : 'games'} together`)),
+  );
+}
+
+// Clears cached app files and reloads. Games, name and sign-in stay; push alerts are kept.
+async function clearCache() {
+  if (!confirm('Clear the app cache and reload? Your games and sign-in stay.')) return;
+  for (const reg of (await navigator.serviceWorker?.getRegistrations()) ?? []) await reg.update().catch(() => {});
+  for (const key of await caches.keys()) await caches.delete(key);
+  sessionStorage.clear();
+  location.reload();
 }
 
 function seatOf(p) {
@@ -1376,6 +1408,11 @@ function route() {
     $('join-name').value = S.name;
     return show('join');
   }
+  if (code === 'account') {
+    S.code = null;
+    show('me');
+    return renderMe().catch((e) => setStatus(e.message));
+  }
   if (code) {
     if (code !== S.code) openGame(code);
     return show('game');
@@ -1402,7 +1439,13 @@ function init() {
     renderNotify();
   };
   $('gate').onsubmit = unlock;
-  $('signout').onclick = run(signOut);
+  $('acct-open').onclick = () => (location.hash = '#/account');
+  $('me-back').onclick = () => (location.hash = '#/');
+  $('me-signout').onclick = run(async () => {
+    await signOut();
+    location.hash = '#/';
+  });
+  $('clear-cache').onclick = run(clearCache);
   $('passkey-in').onclick = run(passkeySignIn);
   $('passkey-new').onclick = run(passkeyCreate);
   syncAccount();
