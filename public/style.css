@@ -474,6 +474,15 @@ tr.total th { font-size: 1.05rem; font-weight: 600; }
 
 /* Optional rules: a rule-A joker keeps its face and shows a gold edge; a rule-B joker shows JOKER. */
 .card.joker { box-shadow: inset 0 0 0 2px var(--gold), 0 4px 8px -2px rgba(0, 0, 0, 0.35); }
+
+/* court cards (J, Q, K, JK): the artwork fills the card; rank and suit sit in the top-left corner, as on a printed deck */
+.card.face { position: relative; overflow: hidden; }
+.card.face > img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: inherit; pointer-events: none; }
+.card.face .idx { position: absolute; top: 3px; left: 3px; display: flex; flex-direction: column; align-items: center; font-family: Georgia, "Times New Roman", serif; text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff; }
+/* aces have corner scrollwork, so their rank and suit sit a little further in */
+.card.face.ace .idx { top: 4px; left: 4px; }
+.card.face.joker:not([aria-pressed="true"]) { box-shadow: 0 4px 8px -2px rgba(0, 0, 0, 0.35); }
+.card.face.joker::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 2px var(--gold); }
 .rules-pick { margin: 0; padding: 8px 14px; border: 1px solid var(--rule); border-radius: var(--r-control); min-width: 0; }
 .rules-pick legend { padding: 0 6px; font-weight: 600; }
 /* each rule: checkbox and its text on one row, a full-size tap target */
