@@ -474,6 +474,11 @@ tr.total th { font-size: 1.05rem; font-weight: 600; }
 
 /* Optional rules: a rule-A joker keeps its face and shows a gold edge; a rule-B joker shows JOKER. */
 .card.joker { box-shadow: inset 0 0 0 2px var(--gold), 0 4px 8px -2px rgba(0, 0, 0, 0.35); }
+
+/* court cards (J, Q, K): the artwork fills the card; rank and suit sit on a chip in the top-left corner */
+.card.face { position: relative; overflow: hidden; }
+.card.face > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.card.face .idx { position: absolute; top: 2px; left: 2px; display: flex; flex-direction: column; align-items: center; padding: 2px 2px 1px; border-radius: 4px; background: #fffdf6; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.12); }
 .rules-pick { margin: 0; padding: 8px 14px; border: 1px solid var(--rule); border-radius: var(--r-control); min-width: 0; }
 .rules-pick legend { padding: 0 6px; font-weight: 600; }
 /* each rule: checkbox and its text on one row, a full-size tap target */

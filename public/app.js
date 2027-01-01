@@ -421,12 +421,29 @@ function validMeld(cards, rules = {}) {
 // Two identical cards: the only group the five pairs rule allows to be shorter than 3.
 const identicalPair = (cards) => cards.length === 2 && cards[0].r === cards[1].r && cards[0].s === cards[1].s;
 
+// Original court artwork for J, Q and K, drawn for this app (no third-party characters). Garments use currentColor,
+// so they take the suit's red or black. Static markup only; nothing here comes from the server.
+const FACE_FRAME = '<rect width="40" height="56" fill="#fbf3dc"/><rect x="1.5" y="1.5" width="37" height="53" rx="3" fill="none" stroke="currentColor" stroke-opacity=".3" stroke-width=".8"/>';
+const FACE_BODY = '<path d="M4 56 C4 42 10 37 20 37 C30 37 36 42 36 56 Z" fill="currentColor"/><rect x="17" y="29" width="6" height="9" fill="#efc196"/><ellipse cx="20" cy="23" rx="7" ry="8.5" fill="#f5cca4" stroke="#5a3a24" stroke-width=".6"/><circle cx="17.2" cy="23" r=".9" fill="#2a1a10"/><circle cx="22.8" cy="23" r=".9" fill="#2a1a10"/><path d="M17.5 27.2 Q20 29 22.5 27.2" stroke="#7a3b2a" stroke-width=".8" fill="none" stroke-linecap="round"/>';
+const FACE_ART = {
+  11: FACE_FRAME + FACE_BODY + '<path d="M15 37 L20 44 L25 37 Z" fill="#fffdf6"/><path d="M26 7 C31 2 35 1 37 3 C34 5 32 7 30 11 Z" fill="#e9b949"/><path d="M11 16 C11 7 15 4 20 4 C25 4 29 7 29 16 Z" fill="currentColor"/><rect x="10" y="14.5" width="20" height="2.5" rx="1" fill="#e9b949"/>',
+  12: FACE_FRAME + '<path d="M11 24 C9 14 12 9 20 9 C28 9 31 14 29 24 L30 40 C26 43 14 43 10 40 Z" fill="#6b3d1e"/>' + FACE_BODY + '<path d="M14 38 Q20 44 26 38" stroke="#e9b949" stroke-width="1" fill="none"/><circle cx="20" cy="43" r="1.4" fill="#3a7bd5"/><circle cx="29" cy="25" r="1" fill="#e9b949"/><path d="M12 12 L13.5 5 L17 9 L20 3.5 L23 9 L26.5 5 L28 12 Z" fill="#e9b949" stroke="#8a5a12" stroke-width=".6"/><circle cx="20" cy="8" r="1.2" fill="#c8102e"/>',
+  13: FACE_FRAME + FACE_BODY + '<path d="M5 44 Q20 37 35 44 L35 49 Q20 43 5 49 Z" fill="#fffdf6" stroke="#333" stroke-width=".5"/><circle cx="10" cy="47" r=".8" fill="#222"/><circle cx="20" cy="43.5" r=".8" fill="#222"/><circle cx="30" cy="47" r=".8" fill="#222"/><path d="M13.5 27 C13 36 16 40 20 40 C24 40 27 36 26.5 27 C25 30 22 31 20 31 C18 31 15 30 13.5 27 Z" fill="#9b9b9b"/><path d="M12.5 19 C12 12 16 12 20 12.5 C24 12 28 12 27.5 19 C26 16 23 15 20 15 C17 15 14 16 12.5 19 Z" fill="#9b9b9b"/><path d="M11 14 L12 5 L16 10 L20 3 L24 10 L28 5 L29 14 Z" fill="#e9b949" stroke="#8a5a12" stroke-width=".6"/><rect x="11" y="12" width="18" height="3" fill="#f2cf6a" stroke="#8a5a12" stroke-width=".6"/><circle cx="20" cy="8.5" r="1.2" fill="#3a7bd5"/>',
+};
+
 function cardEl(c, attrs = {}) {
   // A rule-B joker has no face: it is shown as JOKER. A rule-A joker keeps its own face and value, marked as a joker.
   const jokerB = c.joker === 'B';
-  const cls = ['card', isRed(c) ? 'red' : 'black', c.joker === 'A' ? 'joker' : '', attrs.class].filter(Boolean).join(' ');
+  const court = !jokerB && c.r >= 11;
+  const cls = ['card', isRed(c) ? 'red' : 'black', c.joker === 'A' ? 'joker' : '', court ? 'face' : '', attrs.class].filter(Boolean).join(' ');
   const label = jokerB ? 'Joker' : `${RANKS[c.r]} of ${SUIT_NAME[c.s]}${c.joker === 'A' ? ', joker' : ''}`;
-  const face = jokerB ? [h('b', {}, 'JK'), h('i', {}, '★')] : [h('b', {}, RANKS[c.r]), h('i', {}, SUIT[c.s])];
+  let face = [h('b', {}, RANKS[c.r]), h('i', {}, SUIT[c.s])];
+  if (jokerB) face = [h('b', {}, 'JK'), h('i', {}, '★')];
+  else if (court) {
+    // The art sits behind; rank and suit go on a small chip in the top-left corner so they read when cards overlap.
+    const svg = new DOMParser().parseFromString(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 56" aria-hidden="true">${FACE_ART[c.r]}</svg>`, 'image/svg+xml').documentElement;
+    face = [document.importNode(svg, true), h('span', { class: 'idx' }, ...face)];
+  }
   return h(attrs.onclick ? 'button' : 'span', { 'aria-label': label, ...attrs, class: cls }, ...face);
 }
 
