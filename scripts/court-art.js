@@ -1,4 +1,4 @@
-// Draws the J, Q, K and JK card artwork into public/art/. Original figures, made for this app.
+// Draws the A, J, Q, K and JK card artwork into public/art/. Original figures and dragons, made for this app.
 // Run after editing: node scripts/court-art.js
 import { mkdirSync, writeFileSync } from 'node:fs';
 
@@ -111,6 +111,58 @@ const turned = (body) => `${body}<g transform="rotate(180 46 66)">${body}</g>`;
 const joker = () => `<rect width="92" height="132" fill="${W}"/>${turned(jesterHalf)}
 <path d="M19 72L73 60" ${line}/><rect x="19" y="6" width="54" height="120" fill="none" stroke="${INK}" stroke-width="1.200"/>${turned(word)}`;
 
+// The aces: four different dragons, one per suit, in the suit's colour.
+const eye = (x, y) => `<circle cx="${x}" cy="${y}" r="2.200" fill="${W}"/><circle cx="${x}" cy="${y}" r="1" fill="${HAIR}"/>`;
+
+// Hearts: a long wingless eastern dragon, coiling upwards, with antlers and whiskers.
+const serpent = () => {
+  const body = 'M30 122C60 134 86 116 72 100C60 88 32 92 34 74C36 58 70 66 72 46C73 36 66 30 58 30';
+  return `<path d="${body}" stroke="url(#c)" stroke-width="15" fill="none" stroke-linecap="round"/>
+<path d="${body}" stroke="${PALE}" stroke-width="5" stroke-dasharray="1.500 3.500" fill="none"/>
+<path d="M31 122C22 118 17 110 20 101C23 108 27 111 32 112C29 106 30 101 33 98C33 107 38 113 42 116Z" fill="url(#c)"/>
+<path d="M70 99L84 93M84 93l4-4M84 93l5 1M84 93l2 5M38 75L23 72M23 72l-5-3M23 72l-6 1M23 72l-3 5" stroke="${HAIR}" stroke-width="2.200" stroke-linecap="round" fill="none"/>
+<path d="M60 22C58 14 52 12 48 6M56 15L48 15M68 22C70 14 76 12 78 5M72 14L81 13" stroke="${HAIR}" stroke-width="2.400" stroke-linecap="round" fill="none"/>
+<path d="M68 22C78 24 80 34 76 42C72 38 70 40 64 40L46 42C40 42 38 37 42 34C46 31 52 31 54 27C58 20 63 20 68 22Z" fill="url(#c)"/>
+<path d="M42 38L62 36" stroke="${PALE}" stroke-width="1.400"/><circle cx="43.500" cy="34.500" r="1.200" fill="${HAIR}"/>${eye(61, 29)}
+<path d="M46 40C36 42 30 50 34 60M52 41C48 50 52 54 46 60" stroke="${HAIR}" stroke-width="1.100" fill="none" stroke-linecap="round"/>`;
+};
+
+// Spades: a winged dragon seen from the front, wings spread.
+const winged = () => {
+  const wing = 'M52 74C40 60 24 52 6 58C12 63 15 70 13 78C20 73 26 76 27 84C32 78 39 80 41 89C44 84 49 84 53 90Z';
+  const half = `<path d="${wing}" fill="url(#c)"/><path d="M52 74C40 62 24 56 6 58M50 76L13 78M50 78L27 84M51 80L41 89" stroke="${GREY}" stroke-width=".9" fill="none"/>`;
+  return `${half}<g transform="translate(108 0) scale(-1 1)">${half}</g>
+<path d="M54 100C50 116 60 126 74 121C82 118 82 108 76 106" stroke="url(#c)" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M76 109L70 101L80 100Z" fill="url(#c)"/>
+<path d="M49 48C50 58 44 66 43 80C42 96 47 106 54 106S66 96 65 80C64 66 58 58 59 48Z" fill="url(#c)"/>
+<path d="M54 58V102" stroke="${PALE}" stroke-width="9" stroke-dasharray="3.500 2"/>
+<path d="M44 98L36 110M36 110l-5 2M36 110l-1 6M64 98L72 110M72 110l5 2M72 110l1 6" stroke="${HAIR}" stroke-width="2.600" stroke-linecap="round" fill="none"/>
+<path d="M46 32C40 26 39 18 42 11C44 20 48 24 52 27ZM62 32C68 26 69 18 66 11C64 20 60 24 56 27Z" fill="${HAIR}"/>
+<path d="M54 25C62 25 66 31 64 39L59 52Q54 57 49 52L44 39C42 31 46 25 54 25Z" fill="url(#c)"/>
+<path d="M46 36L52 39.500M62 36L56 39.500" stroke="${W}" stroke-width="2.200" stroke-linecap="round"/>
+<circle cx="51.500" cy="49" r="1.100" fill="${PALE}"/><circle cx="56.500" cy="49" r="1.100" fill="${PALE}"/>`;
+};
+
+// Diamonds: a great horned head in profile, breathing fire.
+const firedrake = (flame) => () => `<path d="M31 58C18 60 8 72 14 88C17 80 20 78 24 80C19 91 24 104 34 108C31 98 33 93 38 92C38 100 42 104 48 106C42 94 48 86 44 74C42 66 38 60 31 58Z" fill="${flame}"/>
+<path d="M32 62C25 69 22 76 25 86C27 80 30 79 33 81C32 88 35 92 40 95C37 86 42 80 39 72C37 67 36 64 32 62Z" fill="${PALE}"/>
+<path d="M52 132C56 112 74 106 72 88C71 78 64 72 62 62L64 34C84 40 92 62 90 84C88 106 84 118 88 132Z" fill="url(#c)"/>
+<path d="M82 46L92 44L87 55L94 58L89 68L94 74L90 82L93 92L88 96" fill="${HAIR}"/>
+<path d="M57 132C61 116 76 108 76 90" stroke="${PALE}" stroke-width="7" stroke-dasharray="3 2.500" fill="none"/>
+<path d="M66 30C72 18 82 14 91 16C82 20 78 28 76 40ZM60 30C62 18 70 10 78 7C72 15 70 22 70 32Z" fill="${HAIR}"/>
+<path d="M70 30C60 24 50 28 46 36L30 46C26 49 28 55 34 55L56 52L38 63C38 68 44 70 50 68L70 60C80 54 80 38 70 30Z" fill="url(#c)"/>
+<path d="M38 54l3 5l3-5.500l3 5l3-5.500M43 64l2-4l3 2.500l2-4.500" fill="${W}"/>
+<path d="M54 36L68 34L62 40Z" fill="${HAIR}"/>${eye(61, 39.5)}<circle cx="35" cy="48" r="1.400" fill="${PALE}"/>`;
+
+// Clubs: a dragon curled up asleep around itself, one small wing folded.
+const sleeper = () => `<path d="M62 124C38 126 20 108 22 88C24 68 44 58 62 62C80 66 88 82 84 96C80 110 64 114 53 108C42 102 41 88 50 82" stroke="url(#c)" stroke-width="17" fill="none" stroke-linecap="round"/>
+<path d="M62 124C38 126 20 108 22 88C24 68 44 58 62 62C80 66 88 82 84 96C80 110 64 114 53 108" stroke="${PALE}" stroke-width="5" stroke-dasharray="1.500 3.500" fill="none"/>
+<path d="M60 124C72 125 82 121 88 112C85 124 76 131 62 132Z" fill="url(#c)"/>
+<path d="M56 60C60 42 74 34 90 38C84 42 83 47 85 53C79 50 75 53 75 60C71 56 66 58 65 66Z" fill="${HAIR}"/><path d="M60 62C68 46 78 40 90 38M63 63L75 60M61 61L85 53" stroke="${GREY}" stroke-width=".8" fill="none"/>
+<path d="M54 74C62 68 72 72 72 80C72 88 66 92 58 90L38 92C31 92 29 85 35 82C40 80 46 80 48 76Z" fill="url(#c)" stroke="${W}" stroke-width="1.400"/>
+<path d="M64 73C68 64 76 62 82 64C76 67 74 72 72 78ZM56 71C56 63 60 58 66 55C63 61 63 66 64 71Z" fill="${HAIR}" stroke="${W}" stroke-width=".8"/>
+<path d="M53 80Q58 84 63 80" stroke="${W}" stroke-width="1.600" fill="none" stroke-linecap="round"/><circle cx="37" cy="85" r="1.200" fill="${PALE}"/>
+<path d="M30 78q-5-4-1-9q4-4 0-9" stroke="${GREY}" stroke-width="1.600" fill="none" stroke-linecap="round"/>`;
+
 const svg = (color, deep, body) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 92 132">
 <defs><linearGradient id="c" x1="0" y1="0" x2=".6" y2="1"><stop offset="0" stop-color="${color}"/><stop offset="1" stop-color="${deep}"/></linearGradient></defs>
 ${body}
@@ -122,7 +174,8 @@ mkdirSync(out, { recursive: true });
 for (const [s, d] of Object.entries(SUITS)) {
   const red = s === 'H' || s === 'D';
   const [color, deep, tint] = red ? ['#dc1836', '#7a0a1e', '#f6d9dc'] : ['#4a4852', '#141317', '#dedcda'];
-  for (const [rank, figure] of [['J', jack], ['Q', queen], ['K', king]])
+  const dragon = { H: serpent, S: () => `<g transform="translate(3.600 10) scale(.86)">${winged()}</g>`, D: firedrake('#f0894a'), C: sleeper }[s];
+  for (const [rank, figure] of [['A', dragon], ['J', jack], ['Q', queen], ['K', king]])
     writeFileSync(new URL(`${rank}${s}.svg`, out), svg(color, deep, backdrop(d, tint) + figure()));
 }
 writeFileSync(new URL('JK.svg', out), svg(RED, '#7a0a1e', joker()));
