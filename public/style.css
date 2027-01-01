@@ -294,5 +294,16 @@ tr.total th { font-size: 1.05rem; }
 
 /* Optional rules: a rule-A joker keeps its face and shows a gold edge; a rule-B joker shows JOKER. */
 .card.joker { box-shadow: inset 0 0 0 2px #d4a017; }
-.rules-pick { margin: 0.5rem 0; padding: 0.5rem; border: 1px solid #0002; border-radius: 8px; }
-.rules-pick label { display: block; margin: 0.25rem 0; }
+.rules-pick { margin: 0; padding: 8px 12px; border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 12px; min-width: 0; }
+.rules-pick legend { padding: 0 6px; font-weight: 600; }
+/* each rule: checkbox and its text on one row, a full-size tap target */
+.rules-pick label { display: flex; align-items: center; gap: 12px; margin: 0; min-height: 44px; padding: 6px 0; cursor: pointer; }
+.rules-pick input[type="checkbox"] { flex: 0 0 22px; width: 22px; height: 22px; min-height: 0; margin: 0; padding: 0; accent-color: var(--gold); }
+
+/* start a game: stacked on phones (players, rules, then a full-width Invite) */
+.start { display: grid; gap: 10px; margin: 10px 0; }
+.start select, .start .primary { width: 100%; }
+.start .primary { min-height: 52px; }
+
+/* Google's sign-in button: reserve its height so it doesn't sit on top of the text above it */
+.g_id_signin { min-height: 44px; margin: 8px 0; }

@@ -548,7 +548,7 @@ function gameRow({ code, p, err }) {
             ? 'Match over'
             : v.turn === me
               ? 'Your turn'
-              : 'Waiting';
+              : `Waiting for ${p.players[v.turn] || 'the next player'}`;
     }
   }
   return h(
@@ -559,7 +559,7 @@ function gameRow({ code, p, err }) {
       { class: 'gbtn', onclick: () => (location.hash = `#/${code}`) },
       h('strong', {}, opp || code),
       h('span', { class: 'st' }, status),
-      h('small', {}, code),
+      h('small', {}, `Game code ${code}`),
     ),
   );
 }
@@ -1424,3 +1424,12 @@ function init() {
 }
 
 init();
+
+// Google's sign-in script loads only after onGoogleCredential exists, so its data-callback resolves.
+// (It used to load async in the page head, which could run first and log "callback is not a function".)
+{
+  const gsi = document.createElement('script');
+  gsi.src = 'https://accounts.google.com/gsi/client';
+  gsi.async = true;
+  document.head.append(gsi);
+}
