@@ -8,29 +8,28 @@ This README covers three things: how the system fits together, how the code is o
 
 ## 1. System architecture
 
-```
-Browser / Home Screen app                      Cloudflare
-┌──────────────────────────┐        ┌──────────────────────────────────────┐
-│ public/index.html        │  HTTPS │ Worker (src/server.js)               │
-│ public/app.js            │ /api/* │  - checks APP_PASSWORD (if set)      │
-│  polls every 4 s         │───────▶│  - /api/games/... to a Game object   │
-│ sign-in panel:           │        │  - /api/auth/google, /api/auth/      │
-│  Google button (GIS)     │        │    passkey/*, /api/me, /api/me/games │
-│  passkey buttons         │        │  - /api/dashboard, /api/push/key     │
-│  sends x-session header  │        │                                      │
-│ public/style.css         │        │  Durable Object "Game" (one per code)│
-│ public/sw.js (push+badge)│        │   storage: "game" (state, names,      │
-│ public/dashboard.html    │        │   push subs, rules), "chat",          │
-└──────────────────────────┘        │   "log:########", "logSeq"            │
-     ▲              ▲               │   runs rules.js; sends Web Push      │
-     │ ID token     │ passkey       │                                      │
-  Google            (WebAuthn)     │  Durable Object "Index" (one total)   │
-  (certs checked    ▲              │   "code:<code>" (dashboard list)      │
-   in the Worker)   │              │   "sess:<token>" (30 days)            │
-                                   │   "acct:<sub>" (account's games)      │
-Push services (Apple, Google,      │   "pk:<credential>" (passkey key)     │
-Mozilla, Windows) ◀────────────────│   "chal:<challenge>" (5 min, once)    │
-   (web push, no game data)        └──────────────────────────────────────┘
+```mermaid
+flowchart LR
+  subgraph Client["Browser / Home Screen app"]
+    UI["index.html + app.js<br/>polls every 4 s<br/>passkey buttons, x-session header"]
+    SW["sw.js<br/>push and Home Screen badge"]
+    DASH["dashboard.html"]
+  end
+  subgraph CF["Cloudflare"]
+    W["Worker (src/server.js)<br/>checks APP_PASSWORD if set<br/>/api/games, /api/auth, /api/me, /api/dashboard, /api/push/key"]
+    G[("Durable Object Game, one per code<br/>state, names, push subs, rules, chat, log, logSeq<br/>runs rules.js, sends Web Push")]
+    I[("Durable Object Index, one total<br/>code list, sessions 30 days, account games,<br/>passkeys, passkey challenges 5 min")]
+  end
+  GOOG["Google<br/>ID token, certs checked in the Worker"]
+  PUSH["Push services: Apple, Google, Mozilla, Windows<br/>web push, no game data"]
+  UI -- "HTTPS /api/*" --> W
+  DASH -- "HTTPS /api/dashboard" --> W
+  UI -- "Google button (GIS)" --> GOOG
+  GOOG -- "ID token" --> W
+  W --> G
+  W --> I
+  G -- "turn push" --> PUSH
+  PUSH --> SW
 ```
 
 **Components**
