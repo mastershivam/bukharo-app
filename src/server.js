@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { newMatch, applyMove, viewFor, normRules } from './rules.js';
+import { newMatch, applyMove, viewFor, normRules, leaveSeat, joinSeat } from './rules.js';
 import { summarize, logKey, overview } from './log.js';
 import { isOpen, markAway, markSeen } from './presence.js';
 import { cleanChat, appendChat, chatFresh, CHAT_TTL_MS } from './chat.js';
@@ -46,7 +46,7 @@ const seatOf = (names, name) =>
 
 const payload = (game, seat) => ({
   code: game.code,
-  players: game.names,
+  players: game.state ? game.names.map((n) => n ?? 'Empty seat') : game.names,
   view: game.state ? viewFor(game.state, seat) : null,
 });
 
@@ -343,7 +343,8 @@ export class Game extends DurableObject {
     const free = game.names.indexOf(null);
     if (free < 0) throw new HttpError(409, 'Game is full');
     game.names[free] = cleaned;
-    const started = !game.names.includes(null);
+    if (game.state) game.state = joinSeat(game.state, free); // mid-match: sits out until the next hand
+    const started = !game.state && !game.names.includes(null);
     if (started) game.state = newMatch(Math.random, game.names.length, game.rules);
     await this.record(
       { type: 'join', seat: free, name: cleaned, ok: true, started, handNo: null, handNoAfter: started ? 1 : null, phaseAfter: started ? 'play' : null },
@@ -353,14 +354,16 @@ export class Game extends DurableObject {
     return payload(game, free);
   }
 
-  // Leaving frees the seat so a new invite can fill it. Refused once the match has started.
+  // Leaving frees the seat so a new invite can fill it. Mid-match, the leaver's cards go back into the deck and the others play on.
   async leave({ name }) {
     const game = await this.need();
     const seat = seatOf(game.names, name);
     if (seat < 0) throw new HttpError(403, 'Not a player in this game');
-    const err = freeSeat(game, seat);
-    if (err) throw new HttpError(409, err);
-    await this.record({ type: 'leave', seat, name: cleanName(name), ok: true }, game);
+    const turnBefore = game.state?.turn;
+    if (game.state) game.state = leaveSeat(game.state, seat, Math.random);
+    freeSeat(game, seat);
+    await this.record({ type: 'leave', seat, name: cleanName(name), ok: true, handNo: game.state?.handNo ?? null }, game);
+    if (game.state?.phase === 'play' && game.state.turn !== turnBefore) await this.notify(game, game.state.turn, true);
     return { ok: true };
   }
 

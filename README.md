@@ -106,7 +106,7 @@ bukharo/
 
 **Modules**
 
-- `src/rules.js` exports `newMatch`, `applyMove`, `viewFor`, `validMeld` and `normRules`. The Game object and the tests call these. The client has its own copy of `validMeld` for showing whether a selection is legal; the server copy is the one that counts.
+- `src/rules.js` exports `newMatch`, `applyMove`, `viewFor`, `validMeld`, `normRules`, `leaveSeat` and `joinSeat`. The Game object and the tests call these. The client has its own copy of `validMeld` for showing whether a selection is legal; the server copy is the one that counts.
 - `src/log.js` exports `logKey`, `summarize` and `overview`. It only reads state and log entries.
 - `src/presence.js` exports `ACTIVE_MS` (6 seconds), `markSeen`, `markAway` and `isOpen`. Presence is keyed by push endpoint, so it is per device.
 - `src/chat.js` exports `cleanChat`, `appendChat`, `CHAT_MAX_CHARS` (200) and `CHAT_KEEP` (50).
@@ -132,7 +132,7 @@ bukharo/
 | `POST /api/games` | Create a game. Body: `{ name, players, rules }`, players 2 to 6. `rules` is optional: `{ jokerA, jokerB, wrap, fivePairs }`, all off by default. Returns `{ code }`. |
 | `GET /api/games/<code>?name=&endpoint=` | Current view for that player, plus `chat` (the newest 50 messages). `endpoint` is the device's push endpoint, optional; if sent, it records that the device has the app open. |
 | `POST /api/games/<code>/join` | Join with `{ name }`. Rejoining with the same name returns the same seat. The last join starts the match. |
-| `POST /api/games/<code>/leave` | Leave with `{ name }`. Frees the seat before the match starts (`freeSeat` in `src/leave.js`); refused with 409 once it has started. |
+| `POST /api/games/<code>/leave` | Leave with `{ name }`, at any time. Frees the seat (`freeSeat` in `src/leave.js`). Mid-match the leaver's cards go back into the stock and the others play on (`leaveSeat` in `src/rules.js`). |
 | `POST /api/me/games/remove` | Needs `x-session`. Removes a game from the account and marks it left: `{ code }`. |
 | `POST /api/games/<code>/move` | Make a move: `{ name, move }`. |
 | `POST /api/games/<code>/subscribe` | Store a push subscription: `{ name, subscription }`. |
@@ -248,8 +248,8 @@ Chosen when a game is invited, all off by default. Each can be turned on alone o
 ### Leaving a game
 
 - A player can leave a game from the home screen, after an "Are you sure" confirm that warns they will need a new invite to rejoin.
-- Before the match starts, leaving frees the seat. A new invite can then fill it with a new name.
-- **Open question (not built yet):** leaving mid-match is refused with an error ("Finish it before leaving"). What should happen to the others when someone leaves during a match (end the game, skip that seat, or wait for the match to finish) is still to be decided.
+- Before the match starts, leaving frees the seat. A new invite can then fill it with a new name. The same holds mid-match, with the rules above.
+- Mid-match, the leaver's cards go back into the stock, the others play on, and turns skip the empty seat. A new player who joins mid-match sits out until the next hand. If only one player is left, the match ends and that player wins it.
 - A signed-in player's leave is kept on the account: a sign-in sync from another device does not add the game back. A new invite clears that.
 
 ### What each player sees

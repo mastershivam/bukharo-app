@@ -603,13 +603,16 @@ function gameRow({ code, p, err }) {
       h('span', { class: 'st' }, status),
       h('small', {}, `Game code ${code}`),
     ),
-    h('button', { class: 'leave', onclick: run(() => leaveFromHome(code)) }, 'Leave game'),
+    h('button', { class: 'leave', onclick: run(() => leaveFromHome(code, Boolean(p?.view))) }, 'Leave game'),
   );
 }
 
 // Leaves a game from the home screen. The server frees the seat; a signed-in account also drops the game, and it stays dropped.
-async function leaveFromHome(code) {
-  if (!confirm('Are you sure you want to leave this game? You will need to be reinvited to rejoin it.')) return;
+async function leaveFromHome(code, started) {
+  const warn = started
+    ? 'Are you sure you want to leave this game? Your cards go back into the deck and the others play on. You will need to be reinvited to rejoin.'
+    : 'Are you sure you want to leave this game? You will need to be reinvited to rejoin it.';
+  if (!confirm(warn)) return;
   await api('POST', `/api/games/${code}/leave`, { name: S.name });
   if (localStorage.getItem('bukharo.session')) await api('POST', '/api/me/games/remove', { code });
   S.games = S.games.filter((c) => c !== code);

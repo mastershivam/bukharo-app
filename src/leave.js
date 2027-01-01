@@ -1,12 +1,9 @@
 // Pure helpers for leaving a game. The Game and Index objects call these and store the results.
 
-// Frees a player's seat before the match starts, so someone new can take it with a fresh invite.
-// Returns an error message, or null when the seat was freed.
+// Clears a player's seat name and push subscription. The match itself is changed by rules.js leaveSeat.
 export function freeSeat(game, seat) {
-  if (game.state) return 'The match has started. Finish it before leaving.';
   game.names[seat] = null;
   game.subs[seat] = null;
-  return null;
 }
 
 // An account's game codes (newest first) and its left-game codes (tombstones).
