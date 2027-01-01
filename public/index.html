@@ -105,7 +105,9 @@
       <div id="acct-in">
         <p class="muted">Optional: sign in to keep your games across browsers.</p>
         <div id="g-signin" class="g-signin"></div>
-        <div class="row"><button id="passkey-in">Sign in with a passkey</button> <button id="passkey-new">Create a passkey</button></div>
+        <p id="g-off" class="muted small" hidden>Google sign-in unavailable right now.</p>
+        <div class="row"><button id="passkey-in">Sign in or create a passkey</button></div>
+        <p class="muted small">To create a passkey, type your name on the home screen first.</p>
         <p class="muted small"><a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a></p>
       </div>
     </section>
@@ -141,6 +143,7 @@
     </header>
     <h1 id="me-name"></h1>
     <p id="me-out" class="muted" hidden>You are not signed in. Sign in on the <a href="#/">home screen</a> to see your stats.</p>
+    <p id="me-noname" class="muted" hidden>Type your name on the <a href="#/">home screen</a> to see stats.</p>
     <div id="me-body">
       <dl class="stats">
         <div><dt>Games played</dt><dd id="st-games">–</dd></div>
@@ -157,6 +160,7 @@
         <button id="clear-cache">Clear cache</button>
         <button id="me-signout" class="primary">Sign out</button>
       </div>
+      <p class="muted small">Your games stay on this device.</p>
     </div>
   </section>
 

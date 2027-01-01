@@ -194,6 +194,19 @@ async function passkeyCreate() {
   );
 }
 
+// One passkey button: sign in if a passkey exists here; otherwise create one (which needs the typed name).
+// A closed prompt is NotAllowedError, which is shown as "Cancelled" rather than the browser's text.
+async function passkeyButton() {
+  try {
+    return await passkeySignIn();
+  } catch (e) {
+    if (e.name !== 'NotAllowedError') throw e;
+  }
+  if (!$('name').value.trim()) return setStatus('No passkey on this device. Type your name, then tap again to create one.');
+  return passkeyCreate();
+}
+const quietError = (e) => setStatus(e.name === 'NotAllowedError' ? 'Cancelled' : e.message);
+
 async function passkeySignIn() {
   const opts = await api('POST', '/api/auth/passkey/login-options', {});
   const cred = await navigator.credentials.get({
@@ -226,7 +239,10 @@ async function syncAccount() {
     }
     renderHome();
   } catch (e) {
-    if (/Not signed in/.test(e.message)) localStorage.removeItem('bukharo.session');
+    if (/Not signed in/.test(e.message)) {
+      localStorage.removeItem('bukharo.session');
+      localStorage.removeItem('bukharo.accountName');
+    }
     setStatus(e.message);
   }
   renderAccount();
@@ -249,7 +265,9 @@ async function renderMe() {
   $('me-out').hidden = signedIn;
   $('me-body').hidden = !signedIn;
   $('me-name').textContent = localStorage.getItem('bukharo.accountName') || 'Your account';
-  if (!signedIn) return;
+  $('me-noname').hidden = !signedIn || Boolean(S.name.trim());
+  $('me-body').hidden = !signedIn || !S.name.trim();
+  if (!signedIn || !S.name.trim()) return;
   const { name, stats, games } = await api('GET', `/api/me/stats?name=${enc(S.name)}`);
   $('st-games').textContent = shown(stats.games);
   $('st-wins').textContent = shown(stats.wins);
@@ -1457,8 +1475,7 @@ function init() {
     location.hash = '#/';
   });
   $('clear-cache').onclick = run(clearCache);
-  $('passkey-in').onclick = run(passkeySignIn);
-  $('passkey-new').onclick = run(passkeyCreate);
+  $('passkey-in').onclick = () => passkeyButton().catch(quietError);
   syncAccount();
   $('install').open = isIos();
   $('start-game').open = S.games.length === 0; // a first-time visitor starts here; returning players see their games first
@@ -1517,6 +1534,10 @@ function drawGoogleButton() {
   const gsi = document.createElement('script');
   gsi.src = 'https://accounts.google.com/gsi/client';
   gsi.async = true;
+  gsi.onerror = () => ($('g-off').hidden = false);
+  setTimeout(() => {
+    if (!$('g-signin').hasChildNodes()) $('g-off').hidden = false;
+  }, 8000);
   gsi.onload = () => {
     google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: window.onGoogleCredential, auto_select: false });
     drawGoogleButton();
