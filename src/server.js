@@ -253,8 +253,11 @@ async function account(request, env, url) {
   }
   if (url.pathname === '/api/me/games' && request.method === 'POST') {
     const body = await readBody(request);
-    if (!/^[a-z0-9]{8}$/.test(body.code ?? '')) throw new HttpError(400, 'Bad game code');
-    await call('acct/add-game', { sub: session.sub, code: body.code });
+    const codes = body.codes;
+    if (!Array.isArray(codes) || codes.length > 200 || !codes.every((c) => /^[a-z0-9]{8}$/.test(c))) {
+      throw new HttpError(400, 'Bad game code');
+    }
+    await call('acct/add-games', { sub: session.sub, codes });
     return json({ ok: true });
   }
   throw new HttpError(404, 'Not found');
@@ -519,11 +522,11 @@ export class Index extends DurableObject {
         await this.ctx.storage.delete(`sess:${token}`);
         return json({ ok: true });
       }
-      if (op === 'acct/add-game') {
-        const { sub, code } = await request.json();
+      if (op === 'acct/add-games') {
+        const { sub, codes } = await request.json();
         const key = `acct:${sub}`;
         const list = (await this.ctx.storage.get(key)) ?? [];
-        if (!list.includes(code)) await this.ctx.storage.put(key, [code, ...list].slice(0, 200));
+        await this.ctx.storage.put(key, [...new Set([...codes, ...list])].slice(0, 200));
         return json({ ok: true });
       }
       if (op === 'chal/put') {

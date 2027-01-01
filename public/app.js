@@ -127,7 +127,14 @@ function addGame(code) {
     saveGames();
   }
   subscribeGames([code]);
-  if (localStorage.getItem('bukharo.session')) api('POST', '/api/me/games', { code }).catch(() => {});
+  return linkGames([code]).catch((e) => setStatus(`Saved on this device, but not to your account: ${e.message}`));
+}
+
+// Records game codes on the signed-in account. Does nothing when signed out. Throws if the server refuses.
+async function linkGames(codes) {
+  const valid = codes.filter((c) => /^[a-z0-9]{8}$/.test(c));
+  if (!localStorage.getItem('bukharo.session') || !valid.length) return;
+  await api('POST', '/api/me/games', { codes: valid });
 }
 
 // ---------- sign-in (optional) ----------
@@ -151,6 +158,8 @@ window.onGoogleCredential = async (resp) => {
 async function finishSignIn({ token, name }) {
   localStorage.setItem('bukharo.session', token);
   localStorage.setItem('bukharo.accountName', name);
+  // Send this browser's games up first, so the pull below does not drop them.
+  await linkGames(S.games).catch((e) => setStatus(`Could not link this device's games: ${e.message}`));
   await syncAccount();
 }
 
@@ -498,7 +507,7 @@ async function invite() {
     fivePairs: $('rule-fivePairs').checked,
   };
   const { code } = await api('POST', '/api/games', { name, players: Number($('players').value), rules });
-  addGame(code);
+  await addGame(code);
   renderHome();
   await shareInvite(code);
 }
@@ -511,14 +520,14 @@ async function joinByCode() {
   if (!/^[a-z0-9]{8}$/.test(code)) throw new Error('That does not look like a game code');
   const name = readName('name');
   await api('POST', `/api/games/${code}/join`, { name });
-  addGame(code);
+  await addGame(code);
   location.hash = `#/${code}`;
 }
 
 async function acceptJoin() {
   const name = readName('join-name');
   await api('POST', `/api/games/${S.joinCode}/join`, { name });
-  addGame(S.joinCode);
+  await addGame(S.joinCode);
   history.replaceState(null, '', `/#/${S.joinCode}`);
   route();
 }
