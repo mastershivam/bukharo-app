@@ -51,6 +51,8 @@ export function summarize(game, entries) {
   let rejected = 0;
   let pushesSent = 0;
   let pushesFailed = 0;
+  let leaves = 0;
+  let chats = 0;
   let lastTurnAt = created?.at ?? null;
 
   for (const e of entries) {
@@ -73,6 +75,8 @@ export function summarize(game, entries) {
       rejects.push({ at: e.at, seat: e.seat, name: e.name, type: e.type, error: e.error ?? null, handNo: e.handNo });
       continue;
     }
+    if (e.type === 'leave') leaves++;
+    if (e.type === 'chat') chats++;
     if (!TURN_TYPES.has(e.type)) continue;
 
     moves++;
@@ -107,10 +111,13 @@ export function summarize(game, entries) {
     createdAt: created?.at ?? null,
     lastActivityAt: last?.at ?? null,
     spanMs: created && last ? last.at - created.at : null,
+    rules: created?.rules ?? null, // null for games created before rules were logged
     moves,
     rejected,
     pushesSent,
     pushesFailed,
+    leaves,
+    chats,
     hands: [...hands.values()].sort((a, b) => a.hand - b.hand),
     moveLog,
     rejects,
@@ -139,8 +146,14 @@ export function overview(games) {
     rejected: 0,
     pushesSent: 0,
     pushesFailed: 0,
+    leaves: 0,
+    chats: 0,
+    rulesUse: { jokerA: 0, jokerB: 0, wrap: 0, fivePairs: 0 }, // games that chose each optional rule
   };
   for (const g of games) {
+    t.leaves += g.leaves;
+    t.chats += g.chats;
+    for (const k of Object.keys(t.rulesUse)) if (g.rules?.[k]) t.rulesUse[k]++;
     if (g.status === 'waiting') t.waiting++;
     else if (g.status === 'play') t.inPlay++;
     else if (g.status === 'handOver') t.betweenHands++;

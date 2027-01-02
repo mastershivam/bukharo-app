@@ -63,6 +63,12 @@ async function api(method, path, body) {
   return data;
 }
 
+// Counts a browser error on the server. Sends no message or page. shortcut: no rate limit, so a loop of errors inflates the count.
+const reportError = () =>
+  fetch('/api/client-error', { method: 'POST', headers: { 'x-password': encodeURIComponent(localStorage.getItem('bukharo.password') || '') } }).catch(() => {});
+window.addEventListener('error', reportError);
+window.addEventListener('unhandledrejection', reportError);
+
 // Element builder: attrs with on* keys become listeners; text children are escaped by the DOM.
 function h(tag, attrs, ...kids) {
   const n = document.createElement(tag);

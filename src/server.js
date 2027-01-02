@@ -29,6 +29,12 @@ class HttpError extends Error {
   }
 }
 
+// Adds one to today's count for an event (sign-ins, account changes, browser errors). Only the event name and the day are stored.
+const count = (env, name) =>
+  env.INDEX.get(env.INDEX.idFromName('all'))
+    .fetch('https://index/count', { method: 'POST', body: JSON.stringify({ name }) })
+    .catch(() => {});
+
 const json = (data, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json' } });
 
@@ -196,6 +202,7 @@ async function passkeys(request, env, url, call) {
     await call('pk/put', { id: credId, sub, x, y, name, at: Date.now() });
     const token = rand(32);
     await call('session/put', { token, sub, name, at: Date.now() });
+    await count(env, 'passkey-created');
     return json({ token, name });
   }
   if (url.pathname === '/api/auth/passkey/login-options') {
@@ -225,6 +232,7 @@ async function passkeys(request, env, url, call) {
     if (!ok) throw new HttpError(401, 'Bad sign-in');
     const token = rand(32);
     await call('session/put', { token, sub: cred.sub, name: cred.name, at: Date.now() });
+    await count(env, 'signin-passkey');
     return json({ token, name: cred.name });
   }
   throw new HttpError(404, 'Not found');
@@ -239,6 +247,7 @@ async function account(request, env, url) {
     const user = await googleUser(body.credential, env.GOOGLE_CLIENT_ID);
     const token = b64url(crypto.getRandomValues(new Uint8Array(32)));
     await call('session/put', { token, sub: user.sub, name: user.name, at: Date.now() });
+    await count(env, 'signin-google');
     return json({ token, name: user.name });
   }
   if (url.pathname.startsWith('/api/auth/passkey/')) return await passkeys(request, env, url, call);
@@ -248,6 +257,7 @@ async function account(request, env, url) {
   if (!session || Date.now() - session.at > 30 * 86400e3) throw new HttpError(401, 'Not signed in');
   if (url.pathname === '/api/auth/logout' && request.method === 'POST') {
     await call('session/delete', { token });
+    await count(env, 'signout');
     return json({ ok: true });
   }
   if (url.pathname === '/api/me' && request.method === 'GET') {
@@ -276,6 +286,7 @@ async function account(request, env, url) {
       throw new HttpError(400, 'Bad game code');
     }
     await call('acct/add-games', { sub: session.sub, codes, joined: body.joined === true });
+    await count(env, 'account-games-added');
     return json({ ok: true });
   }
   if (url.pathname === '/api/me/name' && request.method === 'POST') {
@@ -283,12 +294,14 @@ async function account(request, env, url) {
     const name = typeof body.name === 'string' ? body.name.trim() : '';
     if (!name || name.length > 20) throw new HttpError(400, 'Enter a name, 1 to 20 characters');
     await call('acct/name', { sub: session.sub, name });
+    await count(env, 'name-saved');
     return json({ ok: true });
   }
   if (url.pathname === '/api/me/games/remove' && request.method === 'POST') {
     const body = await readBody(request);
     if (!/^[a-z0-9]{8}$/.test(body.code)) throw new HttpError(400, 'Bad game code');
     await call('acct/remove-game', { sub: session.sub, code: body.code });
+    await count(env, 'account-game-removed');
     return json({ ok: true });
   }
   throw new HttpError(404, 'Not found');
@@ -338,7 +351,7 @@ export class Game extends DurableObject {
     const names = Array(players).fill(null);
     names[0] = cleanName(name);
     const game = { code, names, state: null, subs: Array(players).fill(null), rules: normRules(rules) };
-    await this.record({ type: 'create', seat: 0, name: names[0], ok: true, players }, game);
+    await this.record({ type: 'create', seat: 0, name: names[0], ok: true, players, rules: game.rules }, game);
     return { code };
   }
 
@@ -618,6 +631,21 @@ export class Index extends DurableObject {
         const { sub } = await request.json();
         return json({ games: (await this.ctx.storage.get(`acct:${sub}`)) ?? [], name: (await this.ctx.storage.get(`name:${sub}`)) ?? null });
       }
+      // Daily counters, keyed c:<day>:<event>. Read by the dashboard through 'counts'.
+      if (op === 'count') {
+        const { name } = await request.json();
+        const key = `c:${new Date().toISOString().slice(0, 10)}:${name}`;
+        await this.ctx.storage.put(key, ((await this.ctx.storage.get(key)) ?? 0) + 1);
+        return json({ ok: true });
+      }
+      if (op === 'counts') {
+        const totals = {};
+        for (const [key, n] of await this.ctx.storage.list({ prefix: 'c:' })) {
+          const name = key.slice(key.indexOf(':', 2) + 1);
+          totals[name] = (totals[name] ?? 0) + n;
+        }
+        return json({ totals });
+      }
       if (op === 'acct/name') {
         const { sub, name } = await request.json();
         await this.ctx.storage.put(`name:${sub}`, name);
@@ -644,7 +672,8 @@ async function dashboard(env) {
     }),
   );
   const games = found.filter(Boolean);
-  return json({ overview: overview(games), games, generatedAt: Date.now() });
+  const { totals } = await (await index.fetch('https://index/counts', { method: 'POST', body: '{}' })).json();
+  return json({ overview: overview(games), games, events: totals, generatedAt: Date.now() });
 }
 
 async function readBody(request) {
@@ -669,6 +698,11 @@ export default {
         throw new HttpError(401, 'Wrong password');
       }
       if (url.pathname === '/api/dashboard' && request.method === 'GET') return await dashboard(env);
+      // A browser error report: counted only, the message and page are not kept.
+      if (url.pathname === '/api/client-error' && request.method === 'POST') {
+        await count(env, 'browser-error');
+        return json({ ok: true });
+      }
       if (url.pathname.startsWith('/api/auth/') || url.pathname === '/api/me' || url.pathname.startsWith('/api/me/')) {
         return await account(request, env, url);
       }
@@ -702,7 +736,10 @@ export default {
       const stub = env.GAME.get(env.GAME.idFromName(code));
       return stub.fetch(`https://game/${action}`, { method: 'POST', body: JSON.stringify({ ...body, code }) });
     } catch (e) {
-      if (e instanceof HttpError) return json({ error: e.message }, e.status);
+      if (e instanceof HttpError) {
+        if (e.status === 401 && /^\/api\/auth\/(google|passkey\/)/.test(url.pathname)) await count(env, 'signin-failed');
+        return json({ error: e.message }, e.status);
+      }
       console.error(e);
       return json({ error: 'Server error' }, 500);
     }

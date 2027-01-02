@@ -4,6 +4,7 @@ Add a line under "Not deployed yet" with every change. After a deploy, move thos
 
 ## Not deployed yet
 
+- Logging and dashboard: the create entry records the optional rules chosen; leaves and chat messages are counted per game and in the dashboard totals; the dashboard shows tiles for optional rules, leaves and chat, and for daily counts of Google and passkey sign-ins, failed sign-ins, passkeys created, sign-outs, account name and game-list changes and browser errors. Counts start from this deploy. Chat counts cover messages still in the log (30 days). Games created before this deploy have no rules recorded. Privacy policy updated.
 - Dashboard (`/dashboard.html`) has the game's dark felt theme by default, with no toggle.
 - Dashboard charts: games started per day and moves per day for the last 14 days, and games by status. Inline SVG from the data already loaded, readable on a phone.
 - Home Screen install help has Android (Chrome) steps next to the iPhone ones; the Privacy and Terms links sit in a footer on the home screen; the manifest lists the 192 px icon.

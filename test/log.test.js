@@ -86,3 +86,26 @@ test('summarize: drill-down lists for moves, rejections and pushes', () => {
   assert.equal(m.pushes[0].ok, false);
   assert.equal(m.pushes[0].status, 404);
 });
+
+test('summarize and overview: leaves, chat and optional rules', () => {
+  const rules = { jokerA: true, jokerB: false, wrap: false, fivePairs: true };
+  const entries = [
+    { seq: 1, type: 'create', seat: 0, name: 'Ann', ok: true, at: 1000, players: 2, rules },
+    { seq: 2, type: 'chat', seat: 0, name: 'Ann', ok: true, at: 2000, text: 'hi' },
+    { seq: 3, type: 'leave', seat: 1, name: 'Bo', ok: true, at: 3000, handNo: null },
+  ];
+  const game = { code: 'abcd1234', names: ['Ann', null], subs: [null, null], state: null };
+  const m = summarize(game, entries);
+  assert.equal(m.leaves, 1);
+  assert.equal(m.chats, 1);
+  assert.equal(m.moves, 0);
+  assert.deepEqual(m.rules, rules);
+
+  const old = summarize({ ...game, code: 'old00001' }, [{ seq: 1, type: 'create', seat: 0, name: 'Ann', ok: true, at: 1 }]);
+  assert.equal(old.rules, null);
+
+  const t = overview([m, old]);
+  assert.equal(t.leaves, 1);
+  assert.equal(t.chats, 1);
+  assert.deepEqual(t.rulesUse, { jokerA: 1, jokerB: 0, wrap: 0, fivePairs: 1 });
+});

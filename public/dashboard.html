@@ -236,6 +236,31 @@ function renderTiles() {
     t.addEventListener('click', () => openDrill(TILE_DRILLS[key]()));
     box.append(t);
   }
+  // Counts with no drill behind them. Sign-in and account counts start from the deploy that added them.
+  const ev = data.events ?? {};
+  const rules = o.rulesUse ?? {};
+  const plain = [
+    ['Leaves', o.leaves],
+    ['Chat messages', o.chats],
+    ['Google sign-ins', ev['signin-google'] ?? 0],
+    ['Passkey sign-ins', ev['signin-passkey'] ?? 0],
+    ['Failed sign-ins', ev['signin-failed'] ?? 0],
+    ['Passkeys created', ev['passkey-created'] ?? 0],
+    ['Sign-outs', ev.signout ?? 0],
+    ['Names saved', ev['name-saved'] ?? 0],
+    ['Account games added', ev['account-games-added'] ?? 0],
+    ['Account games removed', ev['account-game-removed'] ?? 0],
+    ['Browser errors', ev['browser-error'] ?? 0],
+    ['Games with jokers', rules.jokerA ?? 0],
+    ['Games with two jokers', rules.jokerB ?? 0],
+    ['Games around the house', rules.wrap ?? 0],
+    ['Games with five pairs', rules.fivePairs ?? 0],
+  ];
+  for (const [label, value] of plain) {
+    const t = el('div', null, 'tile');
+    t.append(el('div', label, 'label'), el('div', value, 'value'));
+    box.append(t);
+  }
 }
 
 // Bar chart as inline SVG. buckets: [{ label, value, title }]. Scales to its box, so it reads on a phone.
