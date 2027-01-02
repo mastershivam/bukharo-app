@@ -4,6 +4,7 @@
 export function freeSeat(game, seat) {
   game.names[seat] = null;
   game.subs[seat] = null;
+  if (game.prefs) game.prefs[seat] = null; // the next player in this seat starts with no saved order
 }
 
 // An account's game codes (newest first) and its left-game codes (tombstones).

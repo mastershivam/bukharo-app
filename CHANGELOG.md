@@ -4,6 +4,7 @@ Add a line under "Not deployed yet" with every change. After a deploy, move thos
 
 ## Not deployed yet
 
+- Hand order and staged groups sync across a player's devices: they are saved on the server per seat (only that player sees them) and show on other devices within about 4 seconds. The dashboard counts their saves as "Hand order saves".
 - Logging and dashboard: the create entry records the optional rules chosen; leaves and chat messages are counted per game and in the dashboard totals; the dashboard shows tiles for optional rules, leaves and chat, and for daily counts of Google and passkey sign-ins, failed sign-ins, passkeys created, sign-outs, account name and game-list changes and browser errors. Counts start from this deploy. Chat counts cover messages still in the log (30 days). Games created before this deploy have no rules recorded. Privacy policy updated.
 - Dashboard (`/dashboard.html`) has the game's dark felt theme by default, with no toggle.
 - Dashboard charts: games started per day and moves per day for the last 14 days, and games by status. Inline SVG from the data already loaded, readable on a phone.
