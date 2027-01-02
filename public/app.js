@@ -21,7 +21,10 @@ const S = {
   payload: null, // last game payload for S.code
   json: '', // JSON of that payload, to skip redundant re-renders
   sel: new Set(), // selected loose hand card ids
-  staged: [], // staged groups (arrays of card ids); client-only until declaration
+  staged: [], // staged groups (arrays of card ids); kept on the server per seat until declaration
+  prefs: null, // the server's copy of this seat's order and staged groups, with its save time
+  prefsSent: '', // JSON of the last order and staged groups sent (or adopted), to skip no-op saves
+  pendingPrefs: 0, // saves still on their way; a poll does not overwrite them
   joinCode: null,
   pushKey: null,
   endpoint: null, // this device's push endpoint, when alerts are on
@@ -326,20 +329,55 @@ function isRed(c) {
 
 // Hand order belongs to the user, saved per game. Saved ids still in hand keep their order; new cards go last.
 function orderHand(cards, handNo) {
-  const saved = load(`bukharo.order.${S.code}`, null);
-  const kept = saved && saved.hand === handNo && Array.isArray(saved.ids) ? saved.ids : [];
+  const kept = S.handNo === handNo ? S.order : [];
   const byId = new Map(cards.map((c) => [c.id, c]));
   const ids = kept.filter((id) => byId.has(id));
   const known = new Set(ids);
   for (const c of cards) if (!known.has(c.id)) ids.push(c.id);
   S.order = ids;
   S.handNo = handNo;
-  saveOrder();
+  savePrefs();
   return ids.map((id) => byId.get(id));
 }
 
-function saveOrder() {
-  localStorage.setItem(`bukharo.order.${S.code}`, JSON.stringify({ hand: S.handNo, ids: S.order }));
+// Sends this seat's order and staged groups to the server, so the player's other devices see them. Skips saves that change nothing.
+function prefsJson() {
+  return JSON.stringify({ hand: S.handNo, order: S.order, staged: S.staged });
+}
+
+function savePrefs() {
+  const json = prefsJson();
+  if (json === S.prefsSent || !S.code) return;
+  S.prefsSent = json;
+  const code = S.code;
+  S.pendingPrefs++;
+  api('POST', `/api/games/${code}/prefs`, { name: S.name, prefs: JSON.parse(json) })
+    .then((saved) => {
+      if (code === S.code && (!S.prefs || saved.at >= S.prefs.at)) S.prefs = saved;
+    })
+    .catch((e) => {
+      S.prefsSent = '';
+      if (code === S.code) setStatus(e.message);
+    })
+    .finally(() => {
+      S.pendingPrefs--;
+    });
+}
+
+// Takes the server's copy when it is newer than this device's, so a change made on another device shows here.
+// A copy of ours still on its way is never overwritten. Returns true when it replaced this device's order or groups.
+function adoptPrefs(pr) {
+  if (!pr) {
+    if (!S.prefs && (S.staged.length || S.order.length)) savePrefs(); // first save: keep what this device had
+    return false;
+  }
+  if (S.drag || S.pendingPrefs || (S.prefs && pr.at <= S.prefs.at)) return false;
+  S.prefs = pr;
+  S.handNo = pr.hand;
+  S.order = pr.order;
+  S.staged = pr.staged;
+  S.prefsSent = prefsJson();
+  return true;
 }
 
 // Move id so it sits just before `before` (null means the end).
@@ -742,7 +780,13 @@ function openGame(code) {
   S.sel = new Set();
   S.seen = false;
   for (const k of Object.keys(painted)) delete painted[k];
+  // Until the server's copy arrives, this device's last copy (older builds kept it here) is shown.
   S.staged = load(`bukharo.staged.${code}`, []);
+  const legacy = load(`bukharo.order.${code}`, null);
+  S.handNo = legacy?.hand ?? null;
+  S.order = Array.isArray(legacy?.ids) ? legacy.ids : [];
+  S.prefs = null;
+  S.prefsSent = '';
   $('table').hidden = true;
   $('summary').hidden = true;
   $('g-wait').hidden = true;
@@ -773,7 +817,8 @@ async function refreshGame() {
     if (code !== S.code) return;
     setMyTurn(code, rowIsMyTurn(p));
     setChat(chat);
-    if (JSON.stringify(p) !== S.json) setPayload(p);
+    const adopted = adoptPrefs(p.prefs);
+    if (adopted || JSON.stringify(p) !== S.json) setPayload(p);
   } catch (e) {
     if (code === S.code) setStatus(e.message);
   }
@@ -787,16 +832,12 @@ async function send(move) {
     if (move.type === 'declare') S.staged = [];
     S.sel.clear();
     freshIds = new Set(); // the gold "drawn" ring lasts until your next action
-    saveStaged();
+    savePrefs();
     setStatus('');
     setPayload(p);
   } catch (e) {
     setStatus(e.message);
   }
-}
-
-function saveStaged() {
-  localStorage.setItem(`bukharo.staged.${S.code}`, JSON.stringify(S.staged));
 }
 
 function toggle(id) {
@@ -812,14 +853,14 @@ function group() {
   if (!pair && !validMeld(cards, rules)) return setStatus('Sets need one rank. Runs need consecutive ranks of one suit.');
   S.staged.push([...S.sel]);
   S.sel.clear();
-  saveStaged();
+  savePrefs();
   setStatus('');
   renderGame();
 }
 
 function ungroup(i) {
   S.staged.splice(i, 1);
-  saveStaged();
+  savePrefs();
   renderGame();
 }
 
@@ -948,7 +989,7 @@ function finishDrag(el, keep) {
   el.classList.remove('dragging');
   el.style.translate = '';
   S.dragEndAt = Date.now();
-  if (keep) saveOrder();
+  if (keep) savePrefs();
   if (S.payload) renderGame(); // also applies any poll that arrived mid-drag
 }
 
@@ -983,7 +1024,7 @@ function onHandKey(e) {
   const j = e.key === 'ArrowLeft' ? i - 1 : i + 1;
   if (i < 0 || j < 0 || j >= loose.length) return;
   reorder(id, e.key === 'ArrowLeft' ? loose[j] : (loose[j + 1] ?? null));
-  saveOrder();
+  savePrefs();
   S.focusId = el.dataset.id;
   renderGame();
 }

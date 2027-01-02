@@ -7,6 +7,7 @@ import { encryptPayload } from './push.js';
 import { freeSeat, mergeAccountGames, leaveAccountGame } from './leave.js';
 import { gameStats, accountStats } from './stats.js';
 import { cbor, derToRaw, unb64, b64url } from './webauthn.js';
+import { cleanPrefs } from './prefs.js';
 
 const ALPHABET = 'abcdefghijklmnopqrstuvwxyz0123456789';
 const PUSH_HOSTS = ['push.apple.com', 'fcm.googleapis.com', 'push.services.mozilla.com', 'notify.windows.com'];
@@ -18,6 +19,7 @@ const ROUTES = new Map([
   ['subscribe', 'POST'],
   ['away', 'POST'],
   ['chat', 'POST'],
+  ['prefs', 'POST'],
   ['log', 'GET'],
   ['metrics', 'GET'],
 ]);
@@ -54,6 +56,7 @@ const payload = (game, seat) => ({
   code: game.code,
   players: game.state ? game.names.map((n) => n ?? 'Empty seat') : game.names,
   view: game.state ? viewFor(game.state, seat) : null,
+  prefs: game.prefs?.[seat] ?? null, // this seat's own hand order and staged groups
 });
 
 function newCode() {
@@ -325,6 +328,7 @@ export class Game extends DurableObject {
         subscribe: this.subscribe,
         away: this.away,
         chat: this.chat,
+        prefs: this.prefs,
         log: this.log,
         metrics: this.metrics,
         stats: this.stats,
@@ -444,6 +448,18 @@ export class Game extends DurableObject {
     game.subs[seat] = { endpoint: subscription.endpoint, ...(hasKeys ? { p256dh: keys.p256dh, auth: keys.auth } : {}) };
     await this.record({ type: 'subscribe', seat, name: game.names[seat], ok: true }, game);
     return { ok: true };
+  }
+
+  // A player's hand order and staged groups. Saved on the server so they follow the player to other devices.
+  async prefs({ name, prefs }) {
+    const game = await this.need();
+    const seat = seatOf(game.names, name);
+    if (seat < 0) throw new HttpError(403, 'Not a player in this game');
+    const clean = cleanPrefs(prefs, Date.now());
+    game.prefs ??= Array(game.names.length).fill(null);
+    game.prefs[seat] = clean;
+    await this.ctx.storage.put('game', game);
+    return clean;
   }
 
   // The app went to the background: this device stops counting as open at once.
@@ -734,7 +750,9 @@ export default {
       const body =
         request.method === 'GET' ? { name: url.searchParams.get('name'), endpoint: url.searchParams.get('endpoint') } : await readBody(request);
       const stub = env.GAME.get(env.GAME.idFromName(code));
-      return stub.fetch(`https://game/${action}`, { method: 'POST', body: JSON.stringify({ ...body, code }) });
+      const out = await stub.fetch(`https://game/${action}`, { method: 'POST', body: JSON.stringify({ ...body, code }) });
+      if (action === 'prefs' && out.ok) await count(env, 'hand-prefs-saved');
+      return out;
     } catch (e) {
       if (e instanceof HttpError) {
         if (e.status === 401 && /^\/api\/auth\/(google|passkey\/)/.test(url.pathname)) await count(env, 'signin-failed');
