@@ -118,8 +118,15 @@
   <section id="join" hidden>
     <h1>Bukharo</h1>
     <p>You're invited to a game. Code <strong id="join-code"></strong></p>
+    <div id="join-rules" class="card-note" hidden>
+      <p><strong>Optional rules for this game</strong></p>
+      <ul id="join-rules-list"></ul>
+    </div>
     <label>Your name
       <input id="join-name" maxlength="20" autocomplete="nickname">
+    </label>
+    <label>Seat code (only if your seat is on another device; the creator gives it to you)
+      <input id="join-seatcode" maxlength="40" autocomplete="off">
     </label>
     <div class="row">
       <button id="accept" class="primary">Accept</button>
@@ -182,6 +189,7 @@
       <button id="back" class="small">‹ Games</button>
       <span id="g-title" class="muted"></span>
       <button id="chat-btn" class="small" hidden>Chat<span id="chat-badge" class="bubble" hidden></span></button>
+      <button id="reseat" class="small" hidden>Seat code</button>
     </header>
 
     <section id="chat" hidden>

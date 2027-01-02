@@ -49,12 +49,27 @@ let freshIds = new Set(); // cards drawn this hand and not played yet; ringed in
 
 // ---------- helpers ----------
 
-async function api(method, path, body) {
+// One secret per game on this device, sent as x-seat. The server keeps only its hash (authSeat in src/server.js).
+function seatToken(code) {
+  const key = `bukharo.seat.${code}`;
+  let t = localStorage.getItem(key);
+  if (!t) {
+    t = crypto.randomUUID();
+    localStorage.setItem(key, t);
+  }
+  return t;
+}
+
+async function api(method, path, body, seat, extra = {}) {
+  const code = path.match(/^\/api\/games\/([a-z0-9]{8})\b/)?.[1];
+  const token = seat ?? (code ? seatToken(code) : '');
   const res = await fetch(path, {
     method,
     cache: 'no-store',
     headers: {
       ...(body && { 'Content-Type': 'application/json' }),
+      ...(token && { 'x-seat': token }),
+      ...extra,
       'x-password': encodeURIComponent(localStorage.getItem('bukharo.password') || ''),
       ...(localStorage.getItem('bukharo.session') && { 'x-session': localStorage.getItem('bukharo.session') }),
     },
@@ -293,7 +308,8 @@ async function renderMe() {
   $('me-noname').hidden = !signedIn || Boolean(S.name.trim());
   $('me-body').hidden = !signedIn || !S.name.trim();
   if (!signedIn || !S.name.trim()) return;
-  const { name, stats, games } = await api('GET', `/api/me/stats?name=${enc(S.name)}`);
+  const seatMap = Object.fromEntries(Object.keys(localStorage).filter((k) => k.startsWith('bukharo.seat.')).map((k) => [k.slice(13), localStorage.getItem(k)]));
+  const { name, stats, games } = await api('GET', `/api/me/stats?name=${enc(S.name)}`, undefined, undefined, { 'x-seat-map': JSON.stringify(seatMap) });
   $('st-games').textContent = shown(stats.games);
   $('st-wins').textContent = shown(stats.wins);
   $('st-avg').textContent = stats.avgPoints == null ? '–' : fmt(stats.avgPoints);
@@ -627,7 +643,9 @@ async function invite() {
     wrap: $('rule-wrap').checked,
     fivePairs: $('rule-fivePairs').checked,
   };
-  const { code } = await api('POST', '/api/games', { name, players: Number($('players').value), rules });
+  const token = crypto.randomUUID(); // the creator's seat token, kept on this device
+  const { code } = await api('POST', '/api/games', { name, players: Number($('players').value), rules }, token);
+  localStorage.setItem(`bukharo.seat.${code}`, token);
   await addGame(code);
   renderHome();
   await shareInvite(code);
@@ -645,8 +663,33 @@ async function joinByCode() {
   location.hash = `#/${code}`;
 }
 
+// Optional rules shown before someone joins (the info endpoint has no names or hands).
+const RULE_LABELS = {
+  jokerA: 'The 2 of spades and 7 of diamonds are wild cards',
+  jokerB: 'Two unique jokers per deck are in play',
+  wrap: 'Around the house: runs can wrap past the ace, like K-A-2',
+  fivePairs: 'Five pairs: lay down five matching pairs to pick up the Bukharo',
+};
+
+async function loadJoinRules(code) {
+  try {
+    const info = await api('GET', `/api/games/${code}/info`);
+    const on = Object.keys(RULE_LABELS).filter((k) => info.rules?.[k]);
+    $('join-rules-list').replaceChildren(...(on.length ? on : ['none']).map((k) => {
+      const li = document.createElement('li');
+      li.textContent = on.length ? RULE_LABELS[k] : 'No optional rules: the standard game.';
+      return li;
+    }));
+    $('join-rules').hidden = false;
+  } catch {
+    $('join-rules').hidden = true;
+  }
+}
+
 async function acceptJoin() {
   const name = readName('join-name');
+  const code = $('join-seatcode').value.trim(); // a seat code from the creator, for a seat on another device
+  if (code) localStorage.setItem(`bukharo.seat.${S.joinCode}`, code);
   await api('POST', `/api/games/${S.joinCode}/join`, { name });
   await addGame(S.joinCode);
   history.replaceState(null, '', `/#/${S.joinCode}`);
@@ -1089,6 +1132,18 @@ function renderBreakdown(v, me, names, others) {
   $('breakdown').replaceChildren(...(hands.length ? hands : [h('p', { class: 'muted' }, 'No hand has finished yet.')]));
 }
 
+// Creator only: a new seat code for a player, for their other device. Their old device loses the seat.
+async function reseatPrompt() {
+  const p = S.payload;
+  const names = p.players.map((n, i) => (n && i !== 0 ? n : null)).filter(Boolean);
+  const who = prompt(`Whose seat? Type one name: ${names.join(', ') || '(no other players yet)'}`);
+  if (!who) return;
+  const seat = p.players.findIndex((n) => n && n.toLowerCase() === who.trim().toLowerCase());
+  if (seat < 1) return setStatus(`No player called ${who.trim()} here`);
+  const r = await api('POST', `/api/games/${S.code}/reseat`, { name: S.name, seat });
+  setStatus(`Seat code for ${r.name}: ${r.code}. Give it to them; it replaces their old device.`);
+}
+
 function renderGame() {
   if (S.drag) return; // mid-drag: the drop re-renders
   const p = S.payload;
@@ -1101,6 +1156,7 @@ function renderGame() {
   $('chat-btn').hidden = !v; // chat lives on the table screen only
   if (!v) $('chat').hidden = true;
   renderBadge();
+  $('reseat').hidden = me !== 0; // the creator (seat 0) can give a seat to another device
   if (!v) {
     const missing = p.players.filter((n) => !n).length;
     $('w-text').textContent = `Waiting for ${missing} more to join. Here: ${p.players.filter(Boolean).join(', ')}.`;
@@ -1533,6 +1589,7 @@ function route() {
     S.joinCode = joinCode.toLowerCase();
     $('join-code').textContent = S.joinCode;
     $('join-name').value = S.name;
+    loadJoinRules(S.joinCode);
     return show('join');
   }
   if (code === 'account') {
@@ -1592,6 +1649,7 @@ function init() {
   $('install').open = isIos();
   $('start-game').open = S.games.length === 0; // a first-time visitor starts here; returning players see their games first
   $('w-share').onclick = run(() => shareInvite(S.code));
+  $('reseat').onclick = run(() => reseatPrompt());
   $('back').onclick = () => (location.hash = '#/');
   $('info').onclick = () => {
     $('breakdown').hidden = !$('breakdown').hidden;
