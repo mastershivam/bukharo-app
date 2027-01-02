@@ -244,6 +244,14 @@ async function passkeys(request, env, url, call) {
   throw new HttpError(404, 'Not found');
 }
 
+// The signed-in account on this request, if any. Game calls use it so a seat follows its account across devices.
+async function sessionSub(request, env) {
+  const token = request.headers.get('x-session') ?? '';
+  if (!/^[A-Za-z0-9_-]{20,}$/.test(token)) return null;
+  const { session } = await (await env.INDEX.get(env.INDEX.idFromName('all')).fetch('https://index/session/get', { method: 'POST', body: JSON.stringify({ token }) })).json();
+  return session && Date.now() - session.at <= 30 * 86400e3 ? session.sub : null;
+}
+
 // Sign-in routes. Sessions and each account's game codes are kept in the Index object.
 async function account(request, env, url) {
   const index = env.INDEX.get(env.INDEX.idFromName('all'));
@@ -370,17 +378,19 @@ export class Game extends DurableObject {
     return { code };
   }
 
-  async join({ name, token }) {
+  async join({ name, token, sub }) {
     const game = await this.need();
     const cleaned = cleanName(name);
     if (!token) throw new HttpError(400, 'Missing seat token');
     const seat = seatOf(game.names, cleaned);
-    if (seat >= 0) { await this.authSeat(game, cleaned, token); return payload(game, seat); } // rejoin
+    if (seat >= 0) { await this.authSeat(game, cleaned, token, sub); return payload(game, seat); } // rejoin
     const free = game.names.indexOf(null);
     if (free < 0) throw new HttpError(409, 'Game is full');
     game.names[free] = cleaned;
     game.seatTokens ??= Array(game.names.length).fill(null);
     game.seatTokens[free] = await tokenHash(token);
+    game.seatSubs ??= Array(game.names.length).fill(null);
+    game.seatSubs[free] = sub ?? null; // a signed-out join clears any old account on this seat
     if (game.state) game.state = joinSeat(game.state, free); // mid-match: sits out until the next hand
     const started = !game.state && !game.names.includes(null);
     if (started) game.state = newMatch(Math.random, game.names.length, game.rules);
@@ -393,9 +403,9 @@ export class Game extends DurableObject {
   }
 
   // Leaving frees the seat so a new invite can fill it. Mid-match, the leaver's cards go back into the deck and the others play on.
-  async leave({ name, token }) {
+  async leave({ name, token, sub }) {
     const game = await this.need();
-    const seat = (await this.authSeat(game, name, token));
+    const seat = (await this.authSeat(game, name, token, sub));
     if (seat < 0) throw new HttpError(403, 'Not a player in this game');
     const turnBefore = game.state?.turn;
     if (game.state) game.state = leaveSeat(game.state, seat, Math.random);
@@ -405,18 +415,20 @@ export class Game extends DurableObject {
     return { ok: true };
   }
 
-  async get({ name, token, endpoint }) {
+  async get({ name, token, sub, endpoint }) {
     const game = await this.need();
-    const seat = (await this.authSeat(game, name, token));
+    const seat = (await this.authSeat(game, name, token, sub));
     if (seat < 0) throw new HttpError(403, 'Not a player in this game');
     markSeen(this.seenAt, endpoint, Date.now());
     return { ...payload(game, seat), chat: chatFresh((await this.ctx.storage.get('chat')) ?? [], Date.now()) };
   }
 
   // Checks the seat's token. Games made before seat tokens have none yet: the first device to present a token for the seat claims it.
-  async authSeat(game, name, token) {
+  async authSeat(game, name, token, sub) {
     const seat = seatOf(game.names, name);
     if (seat < 0) throw new HttpError(403, 'Not a player in this game');
+    game.seatSubs ??= Array(game.names.length).fill(null);
+    if (sub && game.seatSubs[seat] === sub) return seat; // the signed-in account that holds this seat, on any device
     if (!token) throw new HttpError(403, 'This device has no seat token for this game');
     game.seatTokens ??= Array(game.names.length).fill(null);
     const have = await tokenHash(token);
@@ -426,17 +438,23 @@ export class Game extends DurableObject {
     } else if (game.seatTokens[seat] !== have) {
       throw new HttpError(403, 'That seat is on another device. Ask the game creator for a seat code.');
     }
+    if (sub && game.seatSubs[seat] !== sub) {
+      game.seatSubs[seat] = sub;
+      await this.ctx.storage.put('game', game);
+    }
     return seat;
   }
 
   // The creator (seat 0) gives a player a new seat code for another device; the old device loses the seat.
-  async reseat({ name, token, seat }) {
+  async reseat({ name, token, sub, seat }) {
     const game = await this.need();
-    if ((await this.authSeat(game, name, token)) !== 0) throw new HttpError(403, 'Only the game creator can reshare seats');
+    if ((await this.authSeat(game, name, token, sub)) !== 0) throw new HttpError(403, 'Only the game creator can reshare seats');
     const target = Number(seat);
     if (!Number.isInteger(target) || target < 0 || target >= game.names.length || game.names[target] === null) throw new HttpError(400, 'No player in that seat');
     const code = newSeatCode();
     game.seatTokens[target] = await tokenHash(code);
+    game.seatSubs ??= Array(game.names.length).fill(null);
+    game.seatSubs[target] = null; // the old account loses the seat too
     await this.ctx.storage.put('game', game);
     return { seat: target, name: game.names[target], code };
   }
@@ -447,9 +465,9 @@ export class Game extends DurableObject {
     return { rules: game.rules, players: game.names.length, open: game.names.filter((n) => n === null).length, started: Boolean(game.state) };
   }
 
-  async move({ name, token, move }) {
+  async move({ name, token, sub, move }) {
     const game = await this.need();
-    const seat = (await this.authSeat(game, name, token));
+    const seat = (await this.authSeat(game, name, token, sub));
     if (seat < 0) throw new HttpError(403, 'Not a player in this game');
     if (!game.state) throw new HttpError(400, 'Waiting for the other player to join');
     const prev = game.state;
@@ -486,9 +504,9 @@ export class Game extends DurableObject {
     return payload(game, seat);
   }
 
-  async subscribe({ name, token, subscription }) {
+  async subscribe({ name, token, sub, subscription }) {
     const game = await this.need();
-    const seat = (await this.authSeat(game, name, token));
+    const seat = (await this.authSeat(game, name, token, sub));
     if (seat < 0) throw new HttpError(403, 'Not a player in this game');
     checkEndpoint(subscription?.endpoint);
     const keys = subscription.keys ?? {};
@@ -499,9 +517,9 @@ export class Game extends DurableObject {
   }
 
   // A player's hand order and staged groups. Saved on the server so they follow the player to other devices.
-  async prefs({ name, token, prefs }) {
+  async prefs({ name, token, sub, prefs }) {
     const game = await this.need();
-    const seat = (await this.authSeat(game, name, token));
+    const seat = (await this.authSeat(game, name, token, sub));
     if (seat < 0) throw new HttpError(403, 'Not a player in this game');
     const clean = cleanPrefs(prefs, Date.now());
     game.prefs ??= Array(game.names.length).fill(null);
@@ -511,17 +529,17 @@ export class Game extends DurableObject {
   }
 
   // The app went to the background: this device stops counting as open at once.
-  async away({ name, token, endpoint }) {
+  async away({ name, token, sub, endpoint }) {
     const game = await this.need();
-    if ((await this.authSeat(game, name, token)) < 0) throw new HttpError(403, 'Not a player in this game');
+    if ((await this.authSeat(game, name, token, sub)) < 0) throw new HttpError(403, 'Not a player in this game');
     markAway(this.seenAt, endpoint);
     return { ok: true };
   }
 
   // Table chat: the stored list keeps the newest 50; the log keeps every message.
-  async chat({ name, token, text }) {
+  async chat({ name, token, sub, text }) {
     const game = await this.need();
-    const seat = (await this.authSeat(game, name, token));
+    const seat = (await this.authSeat(game, name, token, sub));
     if (seat < 0) throw new HttpError(403, 'Not a player in this game');
     let clean;
     try {
@@ -568,9 +586,9 @@ export class Game extends DurableObject {
     return [...(await this.ctx.storage.list({ prefix: 'log:' })).values()];
   }
 
-  async log({ name, token }) {
+  async log({ name, token, sub }) {
     const game = await this.need();
-    if ((await this.authSeat(game, name, token)) < 0) throw new HttpError(403, 'Not a player in this game');
+    if ((await this.authSeat(game, name, token, sub)) < 0) throw new HttpError(403, 'Not a player in this game');
     return { code: game.code, entries: await this.entries() };
   }
 
@@ -580,9 +598,9 @@ export class Game extends DurableObject {
     return { code: game.code, metrics: summarize(game, await this.entries()) };
   }
 
-  async metrics({ name, token }) {
+  async metrics({ name, token, sub }) {
     const game = await this.need();
-    if ((await this.authSeat(game, name, token)) < 0) throw new HttpError(403, 'Not a player in this game');
+    if ((await this.authSeat(game, name, token, sub)) < 0) throw new HttpError(403, 'Not a player in this game');
     return { code: game.code, metrics: summarize(game, await this.entries()) };
   }
 
@@ -800,8 +818,9 @@ export default {
       }
       if (ROUTES.get(action) !== request.method) throw new HttpError(404, 'Not found');
       const seatToken = request.headers.get('x-seat') || ''; // this device's seat token, sent on every game call
+      const sub = await sessionSub(request, env);
       const body =
-        request.method === 'GET' ? { name: url.searchParams.get('name'), endpoint: url.searchParams.get('endpoint'), token: seatToken } : { ...(await readBody(request)), token: seatToken };
+        request.method === 'GET' ? { name: url.searchParams.get('name'), endpoint: url.searchParams.get('endpoint'), token: seatToken, sub } : { ...(await readBody(request)), token: seatToken, sub };
       const stub = env.GAME.get(env.GAME.idFromName(code));
       const out = await stub.fetch(`https://game/${action}`, { method: 'POST', body: JSON.stringify({ ...body, code }) });
       if (action === 'prefs' && out.ok) await count(env, 'hand-prefs-saved');
