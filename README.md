@@ -121,7 +121,7 @@ flowchart LR
 **What is logged and counted**
 
 - Each game's log gets one entry per accepted action (`ok: true`) and per refused one (`ok: false`, with the error). Entry types: `create` (with the optional rules), `join`, `leave`, the turn actions (`draw`, `takePile`, `layDown`, `meld`, `add`, `discard`, `declare`, `fivePairs`, `pass`, `next`), `chat`, `subscribe`, `push`. Each entry carries its time, seat, name, hand number and the phase after the action; hand ends also carry the scores and winner.
-- Daily counters (`count` op) are bumped by the Worker: `signin-google`, `signin-passkey`, `signin-failed`, `passkey-created`, `signout`, `name-saved`, `account-games-added`, `account-game-removed`, `browser-error` (from `/api/client-error`) `hand-prefs-saved` and `rules-viewed` (a join screen fetched the optional rules).
+- Daily counters (`count` op) are bumped by the Worker: `signin-google`, `signin-passkey`, `signin-failed`, `passkey-created`, `signout`, `name-saved`, `account-games-added`, `account-game-removed`, `browser-error` (from `/api/client-error`) `hand-prefs-saved`, `rules-viewed` (a join screen fetched the optional rules) and `seat-reshared` (the creator gave a seat code).
 
 **How it reaches the dashboard**
 
@@ -211,7 +211,8 @@ bukharo/
 | `POST /api/games` | Create a game. Body: `{ name, players, rules }`, players 2 to 6. `rules` is optional: `{ jokerA, jokerB, wrap, fivePairs }`, all off by default. Returns `{ code }`. |
 | `GET /api/games/<code>?name=&endpoint=` | Current view for that player, plus `chat` (the newest 50 messages). `endpoint` is the device's push endpoint, optional; if sent, it records that the device has the app open. |
 | `GET /api/games/<code>/info` | Public, before joining: `{ rules, players, open, started }`. No names or hands. The join screen shows the optional rules from it. |
-| `POST /api/games/<code>/join` | Join with `{ name }`. Rejoining with the same name returns the same seat. The last join starts the match. |
+| `POST /api/games/<code>/join` | Join with `{ name }` and the device's seat token (header `x-seat`). A new seat stores the token's hash. Rejoining with the same name needs the same token, otherwise 403. The last join starts the match. |
+| `POST /api/games/<code>/reseat` | Creator only (seat 0, with its token): `{ name, seat }` makes a new seat code for that player. Returns `{ seat, name, code }`. The player enters the code on their other device as the seat code; the old device loses the seat. |
 | `POST /api/games/<code>/leave` | Leave with `{ name }`, at any time. Frees the seat (`freeSeat` in `src/leave.js`). Mid-match the leaver's cards go back into the stock and the others play on (`leaveSeat` in `src/rules.js`). |
 | `POST /api/me/games/remove` | Needs `x-session`. Removes a game from the account and marks it left: `{ code }`. |
 | `POST /api/games/<code>/move` | Make a move: `{ name, move }`. |

@@ -197,6 +197,7 @@ const TILE_DRILLS = {
   browserError: () => countDrill('Browser errors', 'browser-error'),
   handPrefsSaved: () => countDrill('Hand order saves', 'hand-prefs-saved'),
   rulesViewed: () => countDrill('Join screens showing rules', 'rules-viewed'),
+  seatReshared: () => countDrill('Seat codes given', 'seat-reshared'),
 };
 
 function rulesDrill(title, key) {
@@ -291,6 +292,7 @@ function renderTiles() {
     ['Browser errors', ev['browser-error'] ?? 0, 'browserError'],
     ['Hand order saves', ev['hand-prefs-saved'] ?? 0, 'handPrefsSaved'],
     ['Join screens showing rules', ev['rules-viewed'] ?? 0, 'rulesViewed'],
+    ['Seat codes given', ev['seat-reshared'] ?? 0, 'seatReshared'],
     ['Games with jokers', rules.jokerA ?? 0, 'jokerA'],
     ['Games with two jokers', rules.jokerB ?? 0, 'jokerB'],
     ['Games around the house', rules.wrap ?? 0, 'wrap'],

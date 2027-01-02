@@ -8,12 +8,14 @@ import { freeSeat, mergeAccountGames, leaveAccountGame } from './leave.js';
 import { gameStats, accountStats } from './stats.js';
 import { cbor, derToRaw, unb64, b64url } from './webauthn.js';
 import { cleanPrefs } from './prefs.js';
+import { tokenHash, newSeatCode } from './seats.js';
 
 const ALPHABET = 'abcdefghijklmnopqrstuvwxyz0123456789';
 const PUSH_HOSTS = ['push.apple.com', 'fcm.googleapis.com', 'push.services.mozilla.com', 'notify.windows.com'];
 const ROUTES = new Map([
   ['get', 'GET'],
   ['info', 'GET'],
+  ['reseat', 'POST'],
   ['join', 'POST'],
   ['leave', 'POST'],
   ['move', 'POST'],
@@ -326,6 +328,7 @@ export class Game extends DurableObject {
         leave: this.leave,
         get: this.get,
         info: this.info,
+        reseat: this.reseat,
         move: this.move,
         subscribe: this.subscribe,
         away: this.away,
@@ -351,24 +354,30 @@ export class Game extends DurableObject {
     return game;
   }
 
-  async create({ code, name, players = 2, rules }) {
+  async create({ code, name, players = 2, rules, token }) {
+    if (!token) throw new HttpError(400, 'Missing seat token');
     if (await this.ctx.storage.get('game')) throw new HttpError(409, 'Code taken, try again');
     if (![2, 3, 4, 5, 6].includes(players)) throw new HttpError(400, 'Choose 2 to 6 players');
     const names = Array(players).fill(null);
     names[0] = cleanName(name);
-    const game = { code, names, state: null, subs: Array(players).fill(null), rules: normRules(rules) };
+    const seatTokens = Array(players).fill(null);
+    seatTokens[0] = await tokenHash(token);
+    const game = { code, names, state: null, subs: Array(players).fill(null), rules: normRules(rules), seatTokens };
     await this.record({ type: 'create', seat: 0, name: names[0], ok: true, players, rules: game.rules }, game);
     return { code };
   }
 
-  async join({ name }) {
+  async join({ name, token }) {
     const game = await this.need();
     const cleaned = cleanName(name);
+    if (!token) throw new HttpError(400, 'Missing seat token');
     const seat = seatOf(game.names, cleaned);
-    if (seat >= 0) return payload(game, seat); // rejoin
+    if (seat >= 0) { await this.authSeat(game, cleaned, token); return payload(game, seat); } // rejoin
     const free = game.names.indexOf(null);
     if (free < 0) throw new HttpError(409, 'Game is full');
     game.names[free] = cleaned;
+    game.seatTokens ??= Array(game.names.length).fill(null);
+    game.seatTokens[free] = await tokenHash(token);
     if (game.state) game.state = joinSeat(game.state, free); // mid-match: sits out until the next hand
     const started = !game.state && !game.names.includes(null);
     if (started) game.state = newMatch(Math.random, game.names.length, game.rules);
@@ -381,9 +390,9 @@ export class Game extends DurableObject {
   }
 
   // Leaving frees the seat so a new invite can fill it. Mid-match, the leaver's cards go back into the deck and the others play on.
-  async leave({ name }) {
+  async leave({ name, token }) {
     const game = await this.need();
-    const seat = seatOf(game.names, name);
+    const seat = (await this.authSeat(game, name, token));
     if (seat < 0) throw new HttpError(403, 'Not a player in this game');
     const turnBefore = game.state?.turn;
     if (game.state) game.state = leaveSeat(game.state, seat, Math.random);
@@ -393,12 +402,40 @@ export class Game extends DurableObject {
     return { ok: true };
   }
 
-  async get({ name, endpoint }) {
+  async get({ name, token, endpoint }) {
     const game = await this.need();
-    const seat = seatOf(game.names, name);
+    const seat = (await this.authSeat(game, name, token));
     if (seat < 0) throw new HttpError(403, 'Not a player in this game');
     markSeen(this.seenAt, endpoint, Date.now());
     return { ...payload(game, seat), chat: chatFresh((await this.ctx.storage.get('chat')) ?? [], Date.now()) };
+  }
+
+  // Checks the seat's token. Games made before seat tokens have none yet: the first device to present a token for the seat claims it.
+  async authSeat(game, name, token) {
+    const seat = seatOf(game.names, name);
+    if (seat < 0) throw new HttpError(403, 'Not a player in this game');
+    if (!token) throw new HttpError(403, 'This device has no seat token for this game');
+    game.seatTokens ??= Array(game.names.length).fill(null);
+    const have = await tokenHash(token);
+    if (!game.seatTokens[seat]) {
+      game.seatTokens[seat] = have;
+      await this.ctx.storage.put('game', game);
+    } else if (game.seatTokens[seat] !== have) {
+      throw new HttpError(403, 'That seat is on another device. Ask the game creator for a seat code.');
+    }
+    return seat;
+  }
+
+  // The creator (seat 0) gives a player a new seat code for another device; the old device loses the seat.
+  async reseat({ name, token, seat }) {
+    const game = await this.need();
+    if ((await this.authSeat(game, name, token)) !== 0) throw new HttpError(403, 'Only the game creator can reshare seats');
+    const target = Number(seat);
+    if (!Number.isInteger(target) || target < 0 || target >= game.names.length || game.names[target] === null) throw new HttpError(400, 'No player in that seat');
+    const code = newSeatCode();
+    game.seatTokens[target] = await tokenHash(code);
+    await this.ctx.storage.put('game', game);
+    return { seat: target, name: game.names[target], code };
   }
 
   // Public before joining: the optional rules and how many seats are open. No names or hands.
@@ -407,9 +444,9 @@ export class Game extends DurableObject {
     return { rules: game.rules, players: game.names.length, open: game.names.filter((n) => n === null).length, started: Boolean(game.state) };
   }
 
-  async move({ name, move }) {
+  async move({ name, token, move }) {
     const game = await this.need();
-    const seat = seatOf(game.names, name);
+    const seat = (await this.authSeat(game, name, token));
     if (seat < 0) throw new HttpError(403, 'Not a player in this game');
     if (!game.state) throw new HttpError(400, 'Waiting for the other player to join');
     const prev = game.state;
@@ -446,9 +483,9 @@ export class Game extends DurableObject {
     return payload(game, seat);
   }
 
-  async subscribe({ name, subscription }) {
+  async subscribe({ name, token, subscription }) {
     const game = await this.need();
-    const seat = seatOf(game.names, name);
+    const seat = (await this.authSeat(game, name, token));
     if (seat < 0) throw new HttpError(403, 'Not a player in this game');
     checkEndpoint(subscription?.endpoint);
     const keys = subscription.keys ?? {};
@@ -459,9 +496,9 @@ export class Game extends DurableObject {
   }
 
   // A player's hand order and staged groups. Saved on the server so they follow the player to other devices.
-  async prefs({ name, prefs }) {
+  async prefs({ name, token, prefs }) {
     const game = await this.need();
-    const seat = seatOf(game.names, name);
+    const seat = (await this.authSeat(game, name, token));
     if (seat < 0) throw new HttpError(403, 'Not a player in this game');
     const clean = cleanPrefs(prefs, Date.now());
     game.prefs ??= Array(game.names.length).fill(null);
@@ -471,17 +508,17 @@ export class Game extends DurableObject {
   }
 
   // The app went to the background: this device stops counting as open at once.
-  async away({ name, endpoint }) {
+  async away({ name, token, endpoint }) {
     const game = await this.need();
-    if (seatOf(game.names, name) < 0) throw new HttpError(403, 'Not a player in this game');
+    if ((await this.authSeat(game, name, token)) < 0) throw new HttpError(403, 'Not a player in this game');
     markAway(this.seenAt, endpoint);
     return { ok: true };
   }
 
   // Table chat: the stored list keeps the newest 50; the log keeps every message.
-  async chat({ name, text }) {
+  async chat({ name, token, text }) {
     const game = await this.need();
-    const seat = seatOf(game.names, name);
+    const seat = (await this.authSeat(game, name, token));
     if (seat < 0) throw new HttpError(403, 'Not a player in this game');
     let clean;
     try {
@@ -528,9 +565,9 @@ export class Game extends DurableObject {
     return [...(await this.ctx.storage.list({ prefix: 'log:' })).values()];
   }
 
-  async log({ name }) {
+  async log({ name, token }) {
     const game = await this.need();
-    if (seatOf(game.names, name) < 0) throw new HttpError(403, 'Not a player in this game');
+    if ((await this.authSeat(game, name, token)) < 0) throw new HttpError(403, 'Not a player in this game');
     return { code: game.code, entries: await this.entries() };
   }
 
@@ -540,9 +577,9 @@ export class Game extends DurableObject {
     return { code: game.code, metrics: summarize(game, await this.entries()) };
   }
 
-  async metrics({ name }) {
+  async metrics({ name, token }) {
     const game = await this.need();
-    if (seatOf(game.names, name) < 0) throw new HttpError(403, 'Not a player in this game');
+    if ((await this.authSeat(game, name, token)) < 0) throw new HttpError(403, 'Not a player in this game');
     return { code: game.code, metrics: summarize(game, await this.entries()) };
   }
 
@@ -744,7 +781,7 @@ export default {
         const body = await readBody(request);
         const newId = newCode();
         const stub = env.GAME.get(env.GAME.idFromName(newId));
-        const res = await stub.fetch('https://game/create', { method: 'POST', body: JSON.stringify({ code: newId, name: body.name, players: body.players, rules: body.rules }) });
+        const res = await stub.fetch('https://game/create', { method: 'POST', body: JSON.stringify({ code: newId, name: body.name, players: body.players, rules: body.rules, token: request.headers.get('x-seat') || '' }) });
         if (res.ok) await env.INDEX.get(env.INDEX.idFromName('all')).fetch('https://index/add', { method: 'POST', body: JSON.stringify({ code: newId }) });
         return res;
       }
@@ -758,12 +795,14 @@ export default {
         return json({ ok: true, code });
       }
       if (ROUTES.get(action) !== request.method) throw new HttpError(404, 'Not found');
+      const seatToken = request.headers.get('x-seat') || ''; // this device's seat token, sent on every game call
       const body =
-        request.method === 'GET' ? { name: url.searchParams.get('name'), endpoint: url.searchParams.get('endpoint') } : await readBody(request);
+        request.method === 'GET' ? { name: url.searchParams.get('name'), endpoint: url.searchParams.get('endpoint'), token: seatToken } : { ...(await readBody(request)), token: seatToken };
       const stub = env.GAME.get(env.GAME.idFromName(code));
       const out = await stub.fetch(`https://game/${action}`, { method: 'POST', body: JSON.stringify({ ...body, code }) });
       if (action === 'prefs' && out.ok) await count(env, 'hand-prefs-saved');
       if (action === 'info' && out.ok) await count(env, 'rules-viewed');
+      if (action === 'reseat' && out.ok) await count(env, 'seat-reshared');
       return out;
     } catch (e) {
       if (e instanceof HttpError) {

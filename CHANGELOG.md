@@ -4,6 +4,8 @@ Add a line under "Not deployed yet" with every change. After a deploy, move thos
 
 ## Not deployed yet
 
+- Seats are tied to a device secret. Each device gets a random token per game (sent as the `x-seat` header); the server stores only its hash. Typing a player's name no longer takes their seat. Games made before this have no tokens yet: the first device to present a token for a seat claims it. The game creator can give a player a seat code for another device (Seat code button on the table screen, and a seat code field on the join screen). Dashboard counts "Seat codes given".
+
 - Join screen shows the game's optional rules before you accept (`GET /api/games/<code>/info`, public: rules and seat counts, no names or hands). The dashboard counts them as "Join screens showing rules", and the tile opens its daily table.
 - Dependency audit: `npm audit` reported 3 high-severity warnings (the `ws` WebSocket package, pulled in by `miniflare` and `wrangler`, which run only on a developer's machine for `npm run dev`, not in the deployed Worker). Fixed by upgrading `wrangler` to 4.177.0 and pinning `ws` to 8.23.4 with an npm `overrides` entry. `npm audit` reports 0 vulnerabilities and all tests pass. No `--force` used.
 
