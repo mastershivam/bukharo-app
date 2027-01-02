@@ -60,7 +60,7 @@ function seatToken(code) {
   return t;
 }
 
-async function api(method, path, body, seat) {
+async function api(method, path, body, seat, extra = {}) {
   const code = path.match(/^\/api\/games\/([a-z0-9]{8})\b/)?.[1];
   const token = seat ?? (code ? seatToken(code) : '');
   const res = await fetch(path, {
@@ -69,6 +69,7 @@ async function api(method, path, body, seat) {
     headers: {
       ...(body && { 'Content-Type': 'application/json' }),
       ...(token && { 'x-seat': token }),
+      ...extra,
       'x-password': encodeURIComponent(localStorage.getItem('bukharo.password') || ''),
       ...(localStorage.getItem('bukharo.session') && { 'x-session': localStorage.getItem('bukharo.session') }),
     },
@@ -307,7 +308,8 @@ async function renderMe() {
   $('me-noname').hidden = !signedIn || Boolean(S.name.trim());
   $('me-body').hidden = !signedIn || !S.name.trim();
   if (!signedIn || !S.name.trim()) return;
-  const { name, stats, games } = await api('GET', `/api/me/stats?name=${enc(S.name)}`);
+  const seatMap = Object.fromEntries(Object.keys(localStorage).filter((k) => k.startsWith('bukharo.seat.')).map((k) => [k.slice(13), localStorage.getItem(k)]));
+  const { name, stats, games } = await api('GET', `/api/me/stats?name=${enc(S.name)}`, undefined, undefined, { 'x-seat-map': JSON.stringify(seatMap) });
   $('st-games').textContent = shown(stats.games);
   $('st-wins').textContent = shown(stats.wins);
   $('st-avg').textContent = stats.avgPoints == null ? '–' : fmt(stats.avgPoints);

@@ -274,11 +274,14 @@ async function account(request, env, url) {
     const { games } = await call('acct/games', { sub: session.sub });
     // Each game is read as the name the device plays under; a game without that name in it adds nothing.
     const name = url.searchParams.get('name') || session.name;
+    // The device sends its seat tokens (x-seat-map: { code: token }); a game without a token on this device adds nothing.
+    let tokens = {};
+    try { tokens = JSON.parse(request.headers.get('x-seat-map') || '{}'); } catch { tokens = {}; }
     const found = await Promise.all(
       games.map(async (code) => {
         const res = await env.GAME.get(env.GAME.idFromName(code)).fetch('https://game/accountStats', {
           method: 'POST',
-          body: JSON.stringify({ name }),
+          body: JSON.stringify({ name, token: typeof tokens[code] === 'string' ? tokens[code] : '' }),
         });
         return res.ok ? (await res.json()).stats : null;
       }),
@@ -584,10 +587,11 @@ export class Game extends DurableObject {
   }
 
   // Account page: this name's numbers in this game, or null when the name is not seated here.
-  async accountStats({ name }) {
+  async accountStats({ name, token }) {
     const game = await this.need();
     const seat = seatOf(game.names, name);
     if (seat < 0) return { stats: null };
+    try { await this.authSeat(game, name, token); } catch { return { stats: null }; }
     return { stats: gameStats(await this.entries(), game.names, seat) };
   }
 
