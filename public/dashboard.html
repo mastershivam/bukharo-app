@@ -37,6 +37,8 @@
   .charts section { margin-bottom:0; }
   .charts svg { display:block; width:100%; height:auto; }
   .chart.click { cursor:pointer; }
+  rect.bar { cursor:pointer; }
+  rect.bar:hover { opacity:0.8; }
   .chart.click:hover { border-color:var(--accent); }
   #drill .chart svg { max-height:60vh; }
   .num { text-align:right; }
@@ -335,6 +337,14 @@ function barChart(title, buckets, labelEvery = 1, expandable = true) {
     const tip = document.createElementNS(SVG_NS, 'title');
     tip.textContent = `${b.title ?? b.label}: ${b.value}`;
     rect.append(tip);
+    // A bar opens the records behind it (if the bucket has a drill), without also enlarging the chart.
+    if (b.drill) {
+      rect.classList.add('bar');
+      rect.addEventListener('click', (e) => {
+        e.stopPropagation();
+        openDrill(b.drill());
+      });
+    }
     svg.append(rect);
     const v = document.createElementNS(SVG_NS, 'text');
     v.setAttribute('x', i * bw + bw / 2);
@@ -368,14 +378,23 @@ function lastDays(n = 14) {
   }
   return days;
 }
-function perDay(times) {
+// One bucket per day: the count, the items that make it up, and a drill listing them.
+function perDay(items, timeOf, drill) {
   const days = lastDays();
-  const count = new Map(days.map((d) => [d.key, 0]));
-  for (const t of times) {
-    const k = new Date(t).toLocaleDateString('en-CA');
-    if (count.has(k)) count.set(k, count.get(k) + 1);
+  const buckets = new Map(days.map((d) => [d.key, { label: d.label, value: 0, items: [] }]));
+  for (const it of items) {
+    const t = timeOf(it);
+    if (t == null) continue;
+    const b = buckets.get(new Date(t).toLocaleDateString('en-CA'));
+    if (b) {
+      b.value++;
+      b.items.push(it);
+    }
   }
-  return days.map((d) => ({ label: d.label, value: count.get(d.key) }));
+  return days.map((d) => {
+    const b = buckets.get(d.key);
+    return { label: b.label, value: b.value, drill: () => drill(d.label, b.items) };
+  });
 }
 
 // Click a chart to see it larger in the drill panel, with the same bars and values.
@@ -392,13 +411,21 @@ function renderCharts() {
   box.replaceChildren();
   const o = data.overview;
   box.append(
-    barChart('Games started, last 14 days', perDay(data.games.map((g) => g.createdAt).filter((t) => t != null)), 2),
-    barChart('Moves, last 14 days', perDay(data.games.flatMap((g) => g.moveLog.map((m) => m.at)).filter((t) => t != null)), 2),
+    barChart('Games started, last 14 days', perDay(data.games, (g) => g.createdAt, (day, games) => ({
+      title: 'Games started on ' + day,
+      cols: GAME_COLS,
+      rows: byTime(games.map(gameRow)),
+    })), 2),
+    barChart('Moves, last 14 days', perDay(data.games.flatMap((g) => g.moveLog.map((m) => ({ g, m }))), (x) => x.m.at, (day, items) => ({
+      title: 'Moves on ' + day,
+      cols: MOVE_COLS,
+      rows: byTime(items.map(({ g, m }) => moveRow(g, m))),
+    })), 2),
     barChart('Games by status', [
-      { label: 'Waiting', value: o.waiting },
-      { label: 'In play', value: o.inPlay },
-      { label: 'Between', value: o.betweenHands },
-      { label: 'Over', value: o.matchOver },
+      { label: 'Waiting', value: o.waiting, drill: TILE_DRILLS.waiting },
+      { label: 'In play', value: o.inPlay, drill: TILE_DRILLS.inPlay },
+      { label: 'Between', value: o.betweenHands, drill: TILE_DRILLS.betweenHands },
+      { label: 'Over', value: o.matchOver, drill: TILE_DRILLS.matchOver },
     ]),
   );
 }
