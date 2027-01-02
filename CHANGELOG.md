@@ -4,6 +4,8 @@ Add a line under "Not deployed yet" with every change. After a deploy, move thos
 
 ## Not deployed yet
 
+## Deployed 2027-01-02
+
 - Dashboard charts: clicking a bar opens the records behind it (games started or moves that day, or the games in that status).
 - Dashboard: every KPI tile is clickable and opens a detail view like the existing ones. Leaves and chat messages list each event (game, time, player; chat shows the message). Optional-rule tiles list the games that chose the rule. Daily-count tiles show a per-day table; the server's `/api/dashboard` now returns `daily` alongside `events`.
 - Hand order and staged groups sync across a player's devices: they are saved on the server per seat (only that player sees them) and show on other devices within about 4 seconds. The dashboard counts their saves as "Hand order saves".
@@ -32,8 +34,15 @@ Add a line under "Not deployed yet" with every change. After a deploy, move thos
 - Jokers show a joker mark on their card face.
 - Table chat messages are deleted 30 days after they are sent, including their copies in the game log. A daily alarm does the deletion. Other log entries are kept.
 - Optional sign-in: Google (Google's button, ID token checked on the server) and passkeys. A signed-in player's games show on any browser where they sign in. Sign-in is not required; names still claim seats as before. A two-jokers-per-deck joker shows as JOKER and counts 10 points.
-
-
+- Dashboard charts: each bar shows its value above it, and clicking a chart enlarges it in the detail panel.
+- Cards drawn this hand are ringed in gold until they are played or a new hand is dealt (client only).
+- Account page: the sync note says games sync to every device when signed in, and that they stay on this device when signed out.
+- Sign-in sends this browser's game codes to the account first, so games made before signing in reach it. Creating or joining a game shows an error if saving it to the account fails.
+- Privacy and terms: contact email, date and GDPR rights added; the terms are governed by the law of England and Wales.
+- Privacy, terms and dashboard pages link the app icon like the home page.
+- Optional rule labels reworded in plain English (labels only; the rules are unchanged).
+- Privacy policy: the daily counters have no end date and are not tied to a person.
+- README: data architecture section (storage, retention, logging, how the dashboard is built, who can see what), with a Mermaid diagram.
 
 ## Deployed 2026-12-28
 
