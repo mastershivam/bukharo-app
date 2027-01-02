@@ -4,6 +4,8 @@ Add a line under "Not deployed yet" with every change. After a deploy, move thos
 
 ## Not deployed yet
 
+- Dependency audit: `npm audit` reported 3 high-severity warnings (the `ws` WebSocket package, pulled in by `miniflare` and `wrangler`, which run only on a developer's machine for `npm run dev`, not in the deployed Worker). Fixed by upgrading `wrangler` to 4.177.0 and pinning `ws` to 8.23.4 with an npm `overrides` entry. `npm audit` reports 0 vulnerabilities and all tests pass. No `--force` used.
+
 ## Deployed 2027-01-02
 
 - Dashboard charts: clicking a bar opens the records behind it (games started or moves that day, or the games in that status).
