@@ -72,6 +72,9 @@ const HAND_COLS = ['Game', 'Hand', 'Length', 'Moves', 'Declared by', 'Scores', '
 const MOVE_COLS = ['Game', 'When', 'Player', 'Action', 'Hand', 'Wait'];
 const REJECT_COLS = ['Game', 'When', 'Player', 'Action', 'Error'];
 const PUSH_COLS = ['Game', 'When', 'Player', 'Result', 'Status', 'Error'];
+const LEAVE_COLS = ['Game', 'When', 'Player', 'Hand'];
+const CHAT_COLS = ['Game', 'When', 'Player', 'Message'];
+const DAY_COLS = ['Day', 'Count'];
 
 function el(tag, text, cls) {
   const n = document.createElement(tag);
@@ -138,6 +141,17 @@ const pushRow = (g, p) => ({
   open: () => showGame(g.code),
 });
 
+const leaveRow = (g, l) => ({
+  at: l.at,
+  cells: [g.code, fmtTime(l.at), l.name ?? nameOf(g, l.seat), l.handNo ?? '—'],
+  open: () => showGame(g.code),
+});
+const chatRow = (g, c) => ({
+  at: c.at,
+  cells: [g.code, fmtTime(c.at), c.name ?? nameOf(g, c.seat), c.text],
+  open: () => showGame(g.code),
+});
+
 const byTime = (rows) => rows.sort((a, b) => (b.at ?? 0) - (a.at ?? 0));
 const acrossGames = (fn) => byTime(data.games.flatMap((g) => fn(g)));
 const statusDrill = (title, status) => ({
@@ -162,7 +176,38 @@ const TILE_DRILLS = {
   rejected: () => ({ title: 'Rejected moves', cols: REJECT_COLS, rows: acrossGames((g) => g.rejects.map((r) => rejectRow(g, r))) }),
   pushesSent: () => ({ title: 'Pushes sent', cols: PUSH_COLS, rows: acrossGames((g) => g.pushes.filter((p) => p.ok).map((p) => pushRow(g, p))) }),
   pushFailures: () => ({ title: 'Push failures', cols: PUSH_COLS, rows: acrossGames((g) => g.pushes.filter((p) => !p.ok).map((p) => pushRow(g, p))) }),
+  leaves: () => ({ title: 'Leaves', cols: LEAVE_COLS, rows: acrossGames((g) => g.leaveLog.map((l) => leaveRow(g, l))) }),
+  chats: () => ({ title: 'Chat messages', cols: CHAT_COLS, rows: acrossGames((g) => g.chatLog.map((c) => chatRow(g, c))) }),
+  // Optional rules: the games that chose each one.
+  jokerA: () => rulesDrill('Games with jokers', 'jokerA'),
+  jokerB: () => rulesDrill('Games with two jokers', 'jokerB'),
+  wrap: () => rulesDrill('Games around the house', 'wrap'),
+  fivePairs: () => rulesDrill('Games with five pairs', 'fivePairs'),
+  // Daily counters from the server (sign-ins, account changes, browser errors, hand order saves).
+  signinGoogle: () => countDrill('Google sign-ins', 'signin-google'),
+  signinPasskey: () => countDrill('Passkey sign-ins', 'signin-passkey'),
+  signinFailed: () => countDrill('Failed sign-ins', 'signin-failed'),
+  passkeyCreated: () => countDrill('Passkeys created', 'passkey-created'),
+  signout: () => countDrill('Sign-outs', 'signout'),
+  nameSaved: () => countDrill('Names saved', 'name-saved'),
+  accountGamesAdded: () => countDrill('Account games added', 'account-games-added'),
+  accountGameRemoved: () => countDrill('Account games removed', 'account-game-removed'),
+  browserError: () => countDrill('Browser errors', 'browser-error'),
+  handPrefsSaved: () => countDrill('Hand order saves', 'hand-prefs-saved'),
 };
+
+function rulesDrill(title, key) {
+  return { title, cols: GAME_COLS, rows: data.games.filter((g) => g.rules?.[key]).map(gameRow) };
+}
+// One row per calendar day (UTC, as the server keys them), newest first.
+function countDrill(title, name) {
+  const days = (data.daily ?? {})[name] ?? {};
+  return {
+    title,
+    cols: DAY_COLS,
+    rows: Object.keys(days).sort().reverse().map((day) => ({ cells: [day, days[day]] })),
+  };
+}
 
 // Figures in one game's row, and in one game's detail.
 const gameDrill = {
@@ -216,6 +261,8 @@ function linkCell(td, open) {
 
 function renderTiles() {
   const o = data.overview;
+  const ev = data.events ?? {};
+  const rules = o.rulesUse ?? {};
   const tiles = [
     ['Games', o.games, 'games'],
     ['In play', o.inPlay, 'inPlay'],
@@ -227,6 +274,23 @@ function renderTiles() {
     ['Rejected moves', pct(o.rejectedRate), 'rejected'],
     ['Pushes sent', o.pushesSent, 'pushesSent'],
     ['Push failures', pct(o.pushFailRate), 'pushFailures'],
+    ['Leaves', o.leaves, 'leaves'],
+    ['Chat messages', o.chats, 'chats'],
+    // Sign-in and account counts start from the deploy that added them.
+    ['Google sign-ins', ev['signin-google'] ?? 0, 'signinGoogle'],
+    ['Passkey sign-ins', ev['signin-passkey'] ?? 0, 'signinPasskey'],
+    ['Failed sign-ins', ev['signin-failed'] ?? 0, 'signinFailed'],
+    ['Passkeys created', ev['passkey-created'] ?? 0, 'passkeyCreated'],
+    ['Sign-outs', ev.signout ?? 0, 'signout'],
+    ['Names saved', ev['name-saved'] ?? 0, 'nameSaved'],
+    ['Account games added', ev['account-games-added'] ?? 0, 'accountGamesAdded'],
+    ['Account games removed', ev['account-game-removed'] ?? 0, 'accountGameRemoved'],
+    ['Browser errors', ev['browser-error'] ?? 0, 'browserError'],
+    ['Hand order saves', ev['hand-prefs-saved'] ?? 0, 'handPrefsSaved'],
+    ['Games with jokers', rules.jokerA ?? 0, 'jokerA'],
+    ['Games with two jokers', rules.jokerB ?? 0, 'jokerB'],
+    ['Games around the house', rules.wrap ?? 0, 'wrap'],
+    ['Games with five pairs', rules.fivePairs ?? 0, 'fivePairs'],
   ];
   const box = $('tiles');
   box.replaceChildren();
@@ -234,32 +298,6 @@ function renderTiles() {
     const t = el('div', null, 'tile click');
     t.append(el('div', label, 'label'), el('div', value, 'value'));
     t.addEventListener('click', () => openDrill(TILE_DRILLS[key]()));
-    box.append(t);
-  }
-  // Counts with no drill behind them. Sign-in and account counts start from the deploy that added them.
-  const ev = data.events ?? {};
-  const rules = o.rulesUse ?? {};
-  const plain = [
-    ['Leaves', o.leaves],
-    ['Chat messages', o.chats],
-    ['Google sign-ins', ev['signin-google'] ?? 0],
-    ['Passkey sign-ins', ev['signin-passkey'] ?? 0],
-    ['Failed sign-ins', ev['signin-failed'] ?? 0],
-    ['Passkeys created', ev['passkey-created'] ?? 0],
-    ['Sign-outs', ev.signout ?? 0],
-    ['Names saved', ev['name-saved'] ?? 0],
-    ['Account games added', ev['account-games-added'] ?? 0],
-    ['Account games removed', ev['account-game-removed'] ?? 0],
-    ['Browser errors', ev['browser-error'] ?? 0],
-    ['Hand order saves', ev['hand-prefs-saved'] ?? 0],
-    ['Games with jokers', rules.jokerA ?? 0],
-    ['Games with two jokers', rules.jokerB ?? 0],
-    ['Games around the house', rules.wrap ?? 0],
-    ['Games with five pairs', rules.fivePairs ?? 0],
-  ];
-  for (const [label, value] of plain) {
-    const t = el('div', null, 'tile');
-    t.append(el('div', label, 'label'), el('div', value, 'value'));
     box.append(t);
   }
 }

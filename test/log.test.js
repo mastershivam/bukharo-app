@@ -109,3 +109,16 @@ test('summarize and overview: leaves, chat and optional rules', () => {
   assert.equal(t.chats, 1);
   assert.deepEqual(t.rulesUse, { jokerA: 1, jokerB: 0, wrap: 0, fivePairs: 1 });
 });
+
+test('summarize: leave and chat entries are listed with their time and player', () => {
+  const entries = [
+    { seq: 1, type: 'create', seat: 0, name: 'Ann', ok: true, at: 1000 },
+    { seq: 2, type: 'chat', seat: 0, name: 'Ann', ok: true, at: 2000, text: 'hi' },
+    { seq: 3, type: 'leave', seat: 1, name: 'Bo', ok: true, at: 3000, handNo: 2 },
+  ];
+  const m = summarize({ code: 'abcd1234', names: ['Ann', 'Bo'], subs: [], state: null }, entries);
+  assert.deepEqual(m.chatLog, [{ at: 2000, seat: 0, name: 'Ann', text: 'hi' }]);
+  assert.deepEqual(m.leaveLog, [{ at: 3000, seat: 1, name: 'Bo', handNo: 2 }]);
+  assert.equal(m.chats, 1);
+  assert.equal(m.leaves, 1);
+});

@@ -53,6 +53,8 @@ export function summarize(game, entries) {
   let pushesFailed = 0;
   let leaves = 0;
   let chats = 0;
+  const leaveLog = []; // every leave, oldest first
+  const chatLog = []; // every chat message still in the log, oldest first
   let lastTurnAt = created?.at ?? null;
 
   for (const e of entries) {
@@ -75,8 +77,14 @@ export function summarize(game, entries) {
       rejects.push({ at: e.at, seat: e.seat, name: e.name, type: e.type, error: e.error ?? null, handNo: e.handNo });
       continue;
     }
-    if (e.type === 'leave') leaves++;
-    if (e.type === 'chat') chats++;
+    if (e.type === 'leave') {
+      leaves++;
+      leaveLog.push({ at: e.at, seat: e.seat, name: e.name, handNo: e.handNo ?? null });
+    }
+    if (e.type === 'chat') {
+      chats++;
+      chatLog.push({ at: e.at, seat: e.seat, name: e.name, text: e.text ?? '' });
+    }
     if (!TURN_TYPES.has(e.type)) continue;
 
     moves++;
@@ -118,7 +126,9 @@ export function summarize(game, entries) {
     pushesFailed,
     leaves,
     chats,
-    hands: [...hands.values()].sort((a, b) => a.hand - b.hand),
+    leaveLog,
+    chatLog,
+    hands:[...hands.values()].sort((a, b) => a.hand - b.hand),
     moveLog,
     rejects,
     pushes,

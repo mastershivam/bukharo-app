@@ -656,11 +656,14 @@ export class Index extends DurableObject {
       }
       if (op === 'counts') {
         const totals = {};
+        const daily = {}; // event -> { day: count }, for the dashboard's per-day drills
         for (const [key, n] of await this.ctx.storage.list({ prefix: 'c:' })) {
-          const name = key.slice(key.indexOf(':', 2) + 1);
+          const [, day, ...rest] = key.split(':');
+          const name = rest.join(':');
           totals[name] = (totals[name] ?? 0) + n;
+          (daily[name] ??= {})[day] = n;
         }
-        return json({ totals });
+        return json({ totals, daily });
       }
       if (op === 'acct/name') {
         const { sub, name } = await request.json();
@@ -688,8 +691,8 @@ async function dashboard(env) {
     }),
   );
   const games = found.filter(Boolean);
-  const { totals } = await (await index.fetch('https://index/counts', { method: 'POST', body: '{}' })).json();
-  return json({ overview: overview(games), games, events: totals, generatedAt: Date.now() });
+  const { totals, daily } = await (await index.fetch('https://index/counts', { method: 'POST', body: '{}' })).json();
+  return json({ overview: overview(games), games, events: totals, daily, generatedAt: Date.now() });
 }
 
 async function readBody(request) {
