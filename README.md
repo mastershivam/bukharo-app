@@ -67,6 +67,81 @@ flowchart LR
 | `logSeq` | Counter for log entries. |
 | `log:00000001`, ... | Log entries (create with the chosen `rules`, join, leave, subscribe, every move, rejected move, push result, skipped push, chat). Read through `/log` and `/metrics`. Chat entries have type `chat` and the text, and are not counted as moves. Skipped pushes have type `skip` and reason `open`. |
 
+### Data architecture
+
+Everything the server keeps lives in Cloudflare Durable Object storage, except what the browser keeps on the device. Nothing is sent to a third-party store. The dashboard computes its numbers on each request and stores none of them.
+
+```mermaid
+flowchart LR
+  subgraph Browser[Browser, on the player's device]
+    LS[localStorage and sessionStorage<br/>password, session token, game list, name, alert and chat-read marks]
+  end
+  subgraph Worker[Worker: src/server.js]
+    API[/api/ routes/]
+  end
+  subgraph GameDO[Game Durable Object, one per code]
+    GS[game state, names, rules, push subscriptions, hand order per seat]
+    CH[chat list, newest 50]
+    LOG[log entries log:seq]
+    SEEN[open-app marks, in memory only]
+  end
+  subgraph IndexDO[Index Durable Object, one named all]
+    IDX[code index, sessions, accounts, passkeys, challenges]
+    CNT[daily counters c:day:event]
+  end
+  PUSH[Push services<br/>Apple, Google, Mozilla, Microsoft]
+  DASH[dashboard.html]
+
+  API --> GameDO
+  API --> IndexDO
+  GameDO -- turn alerts --> PUSH
+  DASH -- GET /api/dashboard + x-password --> API
+  API -- every game's log via /stats --> GameDO
+  API -- counts via /counts --> IndexDO
+  Browser -- move, chat, sign-in calls --> API
+```
+
+**What is kept, and for how long**
+
+| Data | Where | Kept for |
+|---|---|---|
+| Game state, names, rules, hand order per seat | Game DO `game`, `prefs` | Until the game is deleted by hand |
+| Push subscription per seat (endpoint and keys) | Game DO `game.subs` | Until the push service reports it gone (404 or 410); the next subscribe replaces it |
+| Table chat | Game DO `chat` | The newest 50 messages, and each message for 30 days (a daily sweep deletes it from the list and the log) |
+| Game log (moves, rejected moves, joins, leaves, chat, subscribe, push results, create with rules) | Game DO `log:<seq>` | Until deleted by hand; chat entries are swept after 30 days |
+| Game code index | Index DO `code:<code>` | Until deleted by hand |
+| Sign-in session (token, account, name) | Index DO `sess:<token>` | 30 days; expired sessions are refused, not deleted |
+| Account game list, left games, saved name | Index DO `acct:`, `left:`, `name:` | Until changed or deleted by hand |
+| Passkey public key and owner | Index DO `pk:<id>` | Until deleted by hand |
+| Passkey challenge | Index DO `chal:<challenge>` | Deleted when used; an unused one is refused after 5 minutes but not removed |
+| Daily counters (sign-ins, sign-outs, account changes, browser errors, hand order saves) | Index DO `c:<day>:<event>` | Not deleted |
+| Open-app marks (which device is in the app) | Game DO memory | Until the Game object restarts |
+| Shared app password, sign-in token, game list, name, alert and chat-read marks | Browser `localStorage`; `bukharo.later` in `sessionStorage` | Until the player clears them ("Clear cache" removes the token, name and game list, keeps the password) |
+
+**What is logged and counted**
+
+- Each game's log gets one entry per accepted action (`ok: true`) and per refused one (`ok: false`, with the error). Entry types: `create` (with the optional rules), `join`, `leave`, the turn actions (`draw`, `takePile`, `layDown`, `meld`, `add`, `discard`, `declare`, `fivePairs`, `pass`, `next`), `chat`, `subscribe`, `push`. Each entry carries its time, seat, name, hand number and the phase after the action; hand ends also carry the scores and winner.
+- Daily counters (`count` op) are bumped by the Worker: `signin-google`, `signin-passkey`, `signin-failed`, `passkey-created`, `signout`, `name-saved`, `account-games-added`, `account-game-removed`, `browser-error` (from `/api/client-error`) and `hand-prefs-saved`.
+
+**How it reaches the dashboard**
+
+1. The dashboard sends `GET /api/dashboard` with the password in `x-password`. Without `APP_PASSWORD` set on the server, it is refused.
+2. The Worker lists every code in the Index DO and asks each Game DO for its metrics (`/stats`). Each Game DO runs `summarize()` on its own log (`src/log.js`).
+3. The Worker asks the Index DO for the counters (`/counts`), which returns totals and per-day counts.
+4. `overview()` adds the per-game metrics into the totals. The response holds the totals, every game's metrics, the counter totals and the per-day counts. The page draws every tile, chart and table from that response and nothing else.
+
+**Who can see it**
+
+- **A player:** the state of the games they are in, including the other players' names, scores and table chat. Each seat sees only its own hand order (`prefs`).
+- **A signed-in player:** their account's games, name and stats (`/api/me`, with their session token). Their stats come from the game logs and are not stored separately.
+- **Anyone with `APP_PASSWORD`:** the dashboard, which shows every game's log, names, moves, rejected moves, push results and all counters. There are no per-user roles.
+- **Outside services:** Cloudflare hosts the site and storage, Google checks sign-in, and the push services carry turn alerts.
+
+**Gaps to know about**
+
+- The daily counters are never deleted, and `privacy.html` does not mention them. Add a line there, or add an expiry, before the next privacy review.
+- Chat entries in the log are swept after 30 days, so the dashboard's chat count and chat list cover only 30 days.
+
 ## 2. Code architecture
 
 ```
