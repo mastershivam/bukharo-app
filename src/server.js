@@ -13,6 +13,7 @@ const ALPHABET = 'abcdefghijklmnopqrstuvwxyz0123456789';
 const PUSH_HOSTS = ['push.apple.com', 'fcm.googleapis.com', 'push.services.mozilla.com', 'notify.windows.com'];
 const ROUTES = new Map([
   ['get', 'GET'],
+  ['info', 'GET'],
   ['join', 'POST'],
   ['leave', 'POST'],
   ['move', 'POST'],
@@ -324,6 +325,7 @@ export class Game extends DurableObject {
         join: this.join,
         leave: this.leave,
         get: this.get,
+        info: this.info,
         move: this.move,
         subscribe: this.subscribe,
         away: this.away,
@@ -397,6 +399,12 @@ export class Game extends DurableObject {
     if (seat < 0) throw new HttpError(403, 'Not a player in this game');
     markSeen(this.seenAt, endpoint, Date.now());
     return { ...payload(game, seat), chat: chatFresh((await this.ctx.storage.get('chat')) ?? [], Date.now()) };
+  }
+
+  // Public before joining: the optional rules and how many seats are open. No names or hands.
+  async info() {
+    const game = await this.need();
+    return { rules: game.rules, players: game.names.length, open: game.names.filter((n) => n === null).length, started: Boolean(game.state) };
   }
 
   async move({ name, move }) {
@@ -755,6 +763,7 @@ export default {
       const stub = env.GAME.get(env.GAME.idFromName(code));
       const out = await stub.fetch(`https://game/${action}`, { method: 'POST', body: JSON.stringify({ ...body, code }) });
       if (action === 'prefs' && out.ok) await count(env, 'hand-prefs-saved');
+      if (action === 'info' && out.ok) await count(env, 'rules-viewed');
       return out;
     } catch (e) {
       if (e instanceof HttpError) {

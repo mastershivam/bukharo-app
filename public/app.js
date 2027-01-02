@@ -645,6 +645,29 @@ async function joinByCode() {
   location.hash = `#/${code}`;
 }
 
+// Optional rules shown before someone joins (the info endpoint has no names or hands).
+const RULE_LABELS = {
+  jokerA: 'The 2 of spades and 7 of diamonds are wild cards',
+  jokerB: 'Two unique jokers per deck are in play',
+  wrap: 'Around the house: runs can wrap past the ace, like K-A-2',
+  fivePairs: 'Five pairs: lay down five matching pairs to pick up the Bukharo',
+};
+
+async function loadJoinRules(code) {
+  try {
+    const info = await api('GET', `/api/games/${code}/info`);
+    const on = Object.keys(RULE_LABELS).filter((k) => info.rules?.[k]);
+    $('join-rules-list').replaceChildren(...(on.length ? on : ['none']).map((k) => {
+      const li = document.createElement('li');
+      li.textContent = on.length ? RULE_LABELS[k] : 'No optional rules: the standard game.';
+      return li;
+    }));
+    $('join-rules').hidden = false;
+  } catch {
+    $('join-rules').hidden = true;
+  }
+}
+
 async function acceptJoin() {
   const name = readName('join-name');
   await api('POST', `/api/games/${S.joinCode}/join`, { name });
@@ -1533,6 +1556,7 @@ function route() {
     S.joinCode = joinCode.toLowerCase();
     $('join-code').textContent = S.joinCode;
     $('join-name').value = S.name;
+    loadJoinRules(S.joinCode);
     return show('join');
   }
   if (code === 'account') {
